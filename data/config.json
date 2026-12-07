@@ -1,0 +1,41 @@
+{
+  "mode": "standard",
+  "methods": {
+    "M1": "SVM (tanpa seleksi fitur)",
+    "M2": "GA-SVM",
+    "M3": "SA-SVM",
+    "M4": "GA-SA-SVM",
+    "M5": "GA-SA-SVM Modified"
+  },
+  "tune_trials": 8,
+  "tune_evals": 1500,
+  "final_evals": 3000,
+  "n_seeds": 10,
+  "final_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "lambda_seeds": 5,
+  "lambdas": [
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "test_size": 0.2,
+  "n_folds": 5,
+  "split_seed": 42,
+  "cv_seed": 42,
+  "tune_seed": 0,
+  "ga_max_gen": 100,
+  "ga_patience": 20,
+  "sa_tmin": 0.001
+}

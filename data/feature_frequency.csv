@@ -1,0 +1,321 @@
+dataset,method,feature_index,feature,selected_freq,n_runs
+Breast Cancer,M1,0,radius_mean,1.0,1
+Breast Cancer,M1,1,texture_mean,1.0,1
+Breast Cancer,M1,2,perimeter_mean,1.0,1
+Breast Cancer,M1,3,area_mean,1.0,1
+Breast Cancer,M1,4,smoothness_mean,1.0,1
+Breast Cancer,M1,5,compactness_mean,1.0,1
+Breast Cancer,M1,6,concavity_mean,1.0,1
+Breast Cancer,M1,7,concave_points_mean,1.0,1
+Breast Cancer,M1,8,symmetry_mean,1.0,1
+Breast Cancer,M1,9,fractal_dimension_mean,1.0,1
+Breast Cancer,M1,10,radius_se,1.0,1
+Breast Cancer,M1,11,texture_se,1.0,1
+Breast Cancer,M1,12,perimeter_se,1.0,1
+Breast Cancer,M1,13,area_se,1.0,1
+Breast Cancer,M1,14,smoothness_se,1.0,1
+Breast Cancer,M1,15,compactness_se,1.0,1
+Breast Cancer,M1,16,concavity_se,1.0,1
+Breast Cancer,M1,17,concave_points_se,1.0,1
+Breast Cancer,M1,18,symmetry_se,1.0,1
+Breast Cancer,M1,19,fractal_dimension_se,1.0,1
+Breast Cancer,M1,20,radius_worst,1.0,1
+Breast Cancer,M1,21,texture_worst,1.0,1
+Breast Cancer,M1,22,perimeter_worst,1.0,1
+Breast Cancer,M1,23,area_worst,1.0,1
+Breast Cancer,M1,24,smoothness_worst,1.0,1
+Breast Cancer,M1,25,compactness_worst,1.0,1
+Breast Cancer,M1,26,concavity_worst,1.0,1
+Breast Cancer,M1,27,concave_points_worst,1.0,1
+Breast Cancer,M1,28,symmetry_worst,1.0,1
+Breast Cancer,M1,29,fractal_dimension_worst,1.0,1
+Breast Cancer,M2,0,radius_mean,0.3,10
+Breast Cancer,M2,1,texture_mean,0.8,10
+Breast Cancer,M2,2,perimeter_mean,0.6,10
+Breast Cancer,M2,3,area_mean,0.5,10
+Breast Cancer,M2,4,smoothness_mean,0.1,10
+Breast Cancer,M2,5,compactness_mean,0.8,10
+Breast Cancer,M2,6,concavity_mean,0.6,10
+Breast Cancer,M2,7,concave_points_mean,0.3,10
+Breast Cancer,M2,8,symmetry_mean,0.2,10
+Breast Cancer,M2,9,fractal_dimension_mean,0.0,10
+Breast Cancer,M2,10,radius_se,0.5,10
+Breast Cancer,M2,11,texture_se,0.4,10
+Breast Cancer,M2,12,perimeter_se,0.4,10
+Breast Cancer,M2,13,area_se,1.0,10
+Breast Cancer,M2,14,smoothness_se,0.7,10
+Breast Cancer,M2,15,compactness_se,0.4,10
+Breast Cancer,M2,16,concavity_se,0.2,10
+Breast Cancer,M2,17,concave_points_se,0.2,10
+Breast Cancer,M2,18,symmetry_se,0.7,10
+Breast Cancer,M2,19,fractal_dimension_se,0.2,10
+Breast Cancer,M2,20,radius_worst,0.6,10
+Breast Cancer,M2,21,texture_worst,1.0,10
+Breast Cancer,M2,22,perimeter_worst,0.7,10
+Breast Cancer,M2,23,area_worst,0.5,10
+Breast Cancer,M2,24,smoothness_worst,1.0,10
+Breast Cancer,M2,25,compactness_worst,0.6,10
+Breast Cancer,M2,26,concavity_worst,0.3,10
+Breast Cancer,M2,27,concave_points_worst,0.4,10
+Breast Cancer,M2,28,symmetry_worst,0.0,10
+Breast Cancer,M2,29,fractal_dimension_worst,0.4,10
+Breast Cancer,M3,0,radius_mean,0.6,10
+Breast Cancer,M3,1,texture_mean,0.1,10
+Breast Cancer,M3,2,perimeter_mean,0.3,10
+Breast Cancer,M3,3,area_mean,0.2,10
+Breast Cancer,M3,4,smoothness_mean,0.6,10
+Breast Cancer,M3,5,compactness_mean,0.2,10
+Breast Cancer,M3,6,concavity_mean,1.0,10
+Breast Cancer,M3,7,concave_points_mean,0.5,10
+Breast Cancer,M3,8,symmetry_mean,0.3,10
+Breast Cancer,M3,9,fractal_dimension_mean,0.3,10
+Breast Cancer,M3,10,radius_se,0.6,10
+Breast Cancer,M3,11,texture_se,0.7,10
+Breast Cancer,M3,12,perimeter_se,0.3,10
+Breast Cancer,M3,13,area_se,0.3,10
+Breast Cancer,M3,14,smoothness_se,0.6,10
+Breast Cancer,M3,15,compactness_se,0.8,10
+Breast Cancer,M3,16,concavity_se,0.0,10
+Breast Cancer,M3,17,concave_points_se,0.3,10
+Breast Cancer,M3,18,symmetry_se,0.4,10
+Breast Cancer,M3,19,fractal_dimension_se,0.5,10
+Breast Cancer,M3,20,radius_worst,0.8,10
+Breast Cancer,M3,21,texture_worst,1.0,10
+Breast Cancer,M3,22,perimeter_worst,0.6,10
+Breast Cancer,M3,23,area_worst,0.6,10
+Breast Cancer,M3,24,smoothness_worst,0.4,10
+Breast Cancer,M3,25,compactness_worst,0.2,10
+Breast Cancer,M3,26,concavity_worst,0.2,10
+Breast Cancer,M3,27,concave_points_worst,0.7,10
+Breast Cancer,M3,28,symmetry_worst,0.1,10
+Breast Cancer,M3,29,fractal_dimension_worst,0.1,10
+Breast Cancer,M4,0,radius_mean,0.4,10
+Breast Cancer,M4,1,texture_mean,0.8,10
+Breast Cancer,M4,2,perimeter_mean,0.4,10
+Breast Cancer,M4,3,area_mean,0.5,10
+Breast Cancer,M4,4,smoothness_mean,0.9,10
+Breast Cancer,M4,5,compactness_mean,0.4,10
+Breast Cancer,M4,6,concavity_mean,0.9,10
+Breast Cancer,M4,7,concave_points_mean,0.4,10
+Breast Cancer,M4,8,symmetry_mean,0.2,10
+Breast Cancer,M4,9,fractal_dimension_mean,0.6,10
+Breast Cancer,M4,10,radius_se,0.4,10
+Breast Cancer,M4,11,texture_se,0.9,10
+Breast Cancer,M4,12,perimeter_se,0.2,10
+Breast Cancer,M4,13,area_se,0.7,10
+Breast Cancer,M4,14,smoothness_se,0.5,10
+Breast Cancer,M4,15,compactness_se,0.5,10
+Breast Cancer,M4,16,concavity_se,0.2,10
+Breast Cancer,M4,17,concave_points_se,0.4,10
+Breast Cancer,M4,18,symmetry_se,0.5,10
+Breast Cancer,M4,19,fractal_dimension_se,0.4,10
+Breast Cancer,M4,20,radius_worst,0.6,10
+Breast Cancer,M4,21,texture_worst,0.8,10
+Breast Cancer,M4,22,perimeter_worst,0.4,10
+Breast Cancer,M4,23,area_worst,0.6,10
+Breast Cancer,M4,24,smoothness_worst,0.5,10
+Breast Cancer,M4,25,compactness_worst,0.3,10
+Breast Cancer,M4,26,concavity_worst,0.1,10
+Breast Cancer,M4,27,concave_points_worst,0.3,10
+Breast Cancer,M4,28,symmetry_worst,0.0,10
+Breast Cancer,M4,29,fractal_dimension_worst,0.4,10
+Breast Cancer,M5,0,radius_mean,0.4,10
+Breast Cancer,M5,1,texture_mean,0.5,10
+Breast Cancer,M5,2,perimeter_mean,0.1,10
+Breast Cancer,M5,3,area_mean,0.1,10
+Breast Cancer,M5,4,smoothness_mean,0.2,10
+Breast Cancer,M5,5,compactness_mean,0.1,10
+Breast Cancer,M5,6,concavity_mean,0.5,10
+Breast Cancer,M5,7,concave_points_mean,0.4,10
+Breast Cancer,M5,8,symmetry_mean,0.3,10
+Breast Cancer,M5,9,fractal_dimension_mean,0.0,10
+Breast Cancer,M5,10,radius_se,0.1,10
+Breast Cancer,M5,11,texture_se,0.4,10
+Breast Cancer,M5,12,perimeter_se,0.2,10
+Breast Cancer,M5,13,area_se,0.1,10
+Breast Cancer,M5,14,smoothness_se,0.3,10
+Breast Cancer,M5,15,compactness_se,0.4,10
+Breast Cancer,M5,16,concavity_se,0.1,10
+Breast Cancer,M5,17,concave_points_se,0.2,10
+Breast Cancer,M5,18,symmetry_se,0.1,10
+Breast Cancer,M5,19,fractal_dimension_se,0.2,10
+Breast Cancer,M5,20,radius_worst,0.3,10
+Breast Cancer,M5,21,texture_worst,0.5,10
+Breast Cancer,M5,22,perimeter_worst,0.2,10
+Breast Cancer,M5,23,area_worst,0.3,10
+Breast Cancer,M5,24,smoothness_worst,0.6,10
+Breast Cancer,M5,25,compactness_worst,0.0,10
+Breast Cancer,M5,26,concavity_worst,0.2,10
+Breast Cancer,M5,27,concave_points_worst,0.0,10
+Breast Cancer,M5,28,symmetry_worst,0.5,10
+Breast Cancer,M5,29,fractal_dimension_worst,0.0,10
+Ionosphere,M1,0,feature_1,1.0,1
+Ionosphere,M1,1,feature_2,1.0,1
+Ionosphere,M1,2,feature_3,1.0,1
+Ionosphere,M1,3,feature_4,1.0,1
+Ionosphere,M1,4,feature_5,1.0,1
+Ionosphere,M1,5,feature_6,1.0,1
+Ionosphere,M1,6,feature_7,1.0,1
+Ionosphere,M1,7,feature_8,1.0,1
+Ionosphere,M1,8,feature_9,1.0,1
+Ionosphere,M1,9,feature_10,1.0,1
+Ionosphere,M1,10,feature_11,1.0,1
+Ionosphere,M1,11,feature_12,1.0,1
+Ionosphere,M1,12,feature_13,1.0,1
+Ionosphere,M1,13,feature_14,1.0,1
+Ionosphere,M1,14,feature_15,1.0,1
+Ionosphere,M1,15,feature_16,1.0,1
+Ionosphere,M1,16,feature_17,1.0,1
+Ionosphere,M1,17,feature_18,1.0,1
+Ionosphere,M1,18,feature_19,1.0,1
+Ionosphere,M1,19,feature_20,1.0,1
+Ionosphere,M1,20,feature_21,1.0,1
+Ionosphere,M1,21,feature_22,1.0,1
+Ionosphere,M1,22,feature_23,1.0,1
+Ionosphere,M1,23,feature_24,1.0,1
+Ionosphere,M1,24,feature_25,1.0,1
+Ionosphere,M1,25,feature_26,1.0,1
+Ionosphere,M1,26,feature_27,1.0,1
+Ionosphere,M1,27,feature_28,1.0,1
+Ionosphere,M1,28,feature_29,1.0,1
+Ionosphere,M1,29,feature_30,1.0,1
+Ionosphere,M1,30,feature_31,1.0,1
+Ionosphere,M1,31,feature_32,1.0,1
+Ionosphere,M1,32,feature_33,1.0,1
+Ionosphere,M1,33,feature_34,1.0,1
+Ionosphere,M2,0,feature_1,0.4,10
+Ionosphere,M2,1,feature_2,0.1,10
+Ionosphere,M2,2,feature_3,0.7,10
+Ionosphere,M2,3,feature_4,0.4,10
+Ionosphere,M2,4,feature_5,1.0,10
+Ionosphere,M2,5,feature_6,0.1,10
+Ionosphere,M2,6,feature_7,0.6,10
+Ionosphere,M2,7,feature_8,0.7,10
+Ionosphere,M2,8,feature_9,0.9,10
+Ionosphere,M2,9,feature_10,0.4,10
+Ionosphere,M2,10,feature_11,0.9,10
+Ionosphere,M2,11,feature_12,0.3,10
+Ionosphere,M2,12,feature_13,0.6,10
+Ionosphere,M2,13,feature_14,0.4,10
+Ionosphere,M2,14,feature_15,0.2,10
+Ionosphere,M2,15,feature_16,0.4,10
+Ionosphere,M2,16,feature_17,0.5,10
+Ionosphere,M2,17,feature_18,0.7,10
+Ionosphere,M2,18,feature_19,0.3,10
+Ionosphere,M2,19,feature_20,0.2,10
+Ionosphere,M2,20,feature_21,0.8,10
+Ionosphere,M2,21,feature_22,0.4,10
+Ionosphere,M2,22,feature_23,0.1,10
+Ionosphere,M2,23,feature_24,0.9,10
+Ionosphere,M2,24,feature_25,0.7,10
+Ionosphere,M2,25,feature_26,0.7,10
+Ionosphere,M2,26,feature_27,0.7,10
+Ionosphere,M2,27,feature_28,0.6,10
+Ionosphere,M2,28,feature_29,1.0,10
+Ionosphere,M2,29,feature_30,0.8,10
+Ionosphere,M2,30,feature_31,0.4,10
+Ionosphere,M2,31,feature_32,0.4,10
+Ionosphere,M2,32,feature_33,0.7,10
+Ionosphere,M2,33,feature_34,1.0,10
+Ionosphere,M3,0,feature_1,0.2,10
+Ionosphere,M3,1,feature_2,0.1,10
+Ionosphere,M3,2,feature_3,0.8,10
+Ionosphere,M3,3,feature_4,0.8,10
+Ionosphere,M3,4,feature_5,1.0,10
+Ionosphere,M3,5,feature_6,0.4,10
+Ionosphere,M3,6,feature_7,0.7,10
+Ionosphere,M3,7,feature_8,0.4,10
+Ionosphere,M3,8,feature_9,0.6,10
+Ionosphere,M3,9,feature_10,0.4,10
+Ionosphere,M3,10,feature_11,0.6,10
+Ionosphere,M3,11,feature_12,0.3,10
+Ionosphere,M3,12,feature_13,0.9,10
+Ionosphere,M3,13,feature_14,0.1,10
+Ionosphere,M3,14,feature_15,0.5,10
+Ionosphere,M3,15,feature_16,0.6,10
+Ionosphere,M3,16,feature_17,0.7,10
+Ionosphere,M3,17,feature_18,0.4,10
+Ionosphere,M3,18,feature_19,0.3,10
+Ionosphere,M3,19,feature_20,0.6,10
+Ionosphere,M3,20,feature_21,0.9,10
+Ionosphere,M3,21,feature_22,0.8,10
+Ionosphere,M3,22,feature_23,0.2,10
+Ionosphere,M3,23,feature_24,0.3,10
+Ionosphere,M3,24,feature_25,0.4,10
+Ionosphere,M3,25,feature_26,0.6,10
+Ionosphere,M3,26,feature_27,0.9,10
+Ionosphere,M3,27,feature_28,0.5,10
+Ionosphere,M3,28,feature_29,1.0,10
+Ionosphere,M3,29,feature_30,0.9,10
+Ionosphere,M3,30,feature_31,0.2,10
+Ionosphere,M3,31,feature_32,0.7,10
+Ionosphere,M3,32,feature_33,0.5,10
+Ionosphere,M3,33,feature_34,0.9,10
+Ionosphere,M4,0,feature_1,0.3,10
+Ionosphere,M4,1,feature_2,0.2,10
+Ionosphere,M4,2,feature_3,0.7,10
+Ionosphere,M4,3,feature_4,0.3,10
+Ionosphere,M4,4,feature_5,1.0,10
+Ionosphere,M4,5,feature_6,0.5,10
+Ionosphere,M4,6,feature_7,0.2,10
+Ionosphere,M4,7,feature_8,0.9,10
+Ionosphere,M4,8,feature_9,0.5,10
+Ionosphere,M4,9,feature_10,0.7,10
+Ionosphere,M4,10,feature_11,0.6,10
+Ionosphere,M4,11,feature_12,0.3,10
+Ionosphere,M4,12,feature_13,0.2,10
+Ionosphere,M4,13,feature_14,0.4,10
+Ionosphere,M4,14,feature_15,0.2,10
+Ionosphere,M4,15,feature_16,0.3,10
+Ionosphere,M4,16,feature_17,0.1,10
+Ionosphere,M4,17,feature_18,0.1,10
+Ionosphere,M4,18,feature_19,0.4,10
+Ionosphere,M4,19,feature_20,0.5,10
+Ionosphere,M4,20,feature_21,0.7,10
+Ionosphere,M4,21,feature_22,0.1,10
+Ionosphere,M4,22,feature_23,0.1,10
+Ionosphere,M4,23,feature_24,0.8,10
+Ionosphere,M4,24,feature_25,0.1,10
+Ionosphere,M4,25,feature_26,0.4,10
+Ionosphere,M4,26,feature_27,0.9,10
+Ionosphere,M4,27,feature_28,0.2,10
+Ionosphere,M4,28,feature_29,0.9,10
+Ionosphere,M4,29,feature_30,0.6,10
+Ionosphere,M4,30,feature_31,0.3,10
+Ionosphere,M4,31,feature_32,0.5,10
+Ionosphere,M4,32,feature_33,0.2,10
+Ionosphere,M4,33,feature_34,0.7,10
+Ionosphere,M5,0,feature_1,0.4,10
+Ionosphere,M5,1,feature_2,0.0,10
+Ionosphere,M5,2,feature_3,0.4,10
+Ionosphere,M5,3,feature_4,0.3,10
+Ionosphere,M5,4,feature_5,0.7,10
+Ionosphere,M5,5,feature_6,0.5,10
+Ionosphere,M5,6,feature_7,0.4,10
+Ionosphere,M5,7,feature_8,0.6,10
+Ionosphere,M5,8,feature_9,0.2,10
+Ionosphere,M5,9,feature_10,0.1,10
+Ionosphere,M5,10,feature_11,0.0,10
+Ionosphere,M5,11,feature_12,0.2,10
+Ionosphere,M5,12,feature_13,0.2,10
+Ionosphere,M5,13,feature_14,0.0,10
+Ionosphere,M5,14,feature_15,0.0,10
+Ionosphere,M5,15,feature_16,0.1,10
+Ionosphere,M5,16,feature_17,0.3,10
+Ionosphere,M5,17,feature_18,0.1,10
+Ionosphere,M5,18,feature_19,0.1,10
+Ionosphere,M5,19,feature_20,0.2,10
+Ionosphere,M5,20,feature_21,0.0,10
+Ionosphere,M5,21,feature_22,0.4,10
+Ionosphere,M5,22,feature_23,0.1,10
+Ionosphere,M5,23,feature_24,0.3,10
+Ionosphere,M5,24,feature_25,0.2,10
+Ionosphere,M5,25,feature_26,0.1,10
+Ionosphere,M5,26,feature_27,0.4,10
+Ionosphere,M5,27,feature_28,0.2,10
+Ionosphere,M5,28,feature_29,0.4,10
+Ionosphere,M5,29,feature_30,0.1,10
+Ionosphere,M5,30,feature_31,0.2,10
+Ionosphere,M5,31,feature_32,0.2,10
+Ionosphere,M5,32,feature_33,0.2,10
+Ionosphere,M5,33,feature_34,0.2,10
