@@ -27,9 +27,10 @@ METHOD_NAMES = {"M1": "SVM (tanpa seleksi fitur)", "M2": "GA-SVM", "M3": "SA-SVM
                 "M4": "GA-SA-SVM", "M5": "GA-SA-SVM Modified"}
 METHOD_LABEL = {"M1": "M1 · SVM", "M2": "M2 · GA-SVM", "M3": "M3 · SA-SVM",
                 "M4": "M4 · GA-SA-SVM", "M5": "M5 · GA-SA-SVM Mod."}
-METHOD_COLOR = {"M1": "#8d99ae", "M2": "#4c78a8", "M3": "#f58518", "M4": "#2a9d8f", "M5": "#e63946"}
-METHOD_GRAD = {"M1": ("#5c677d", "#9aa5b1"), "M2": ("#2f5f98", "#6aa0d8"), "M3": ("#e07400", "#ffb347"),
-               "M4": ("#1f8a7d", "#4cd1b0"), "M5": ("#c9283a", "#ff7b86")}
+# Identitas warna metode memakai spektrum gradasi teal → biru → violet → magenta.
+METHOD_COLOR = {"M1": "#718096", "M2": "#20b9b0", "M3": "#3986e8", "M4": "#7958d8", "M5": "#c45bd9"}
+METHOD_GRAD = {"M1": ("#66758c", "#aab5c5"), "M2": ("#16b8a6", "#55d6c2"), "M3": ("#3478eb", "#69b7f5"),
+               "M4": ("#6550d5", "#a18af4"), "M5": ("#b34ed1", "#ed8ad9")}
 LABEL_COLOR = {METHOD_LABEL[m]: c for m, c in METHOD_COLOR.items()}
 GRADS = {"navy": ("#1d3557", "#457b9d"), "ocean": ("#2193b0", "#4fc3dc"), "purple": ("#5f5fc4", "#9b5de5"),
          "sunset": ("#f2784b", "#e63946"), "mint": ("#0f9b8e", "#43c59e")}
@@ -83,14 +84,14 @@ section[data-testid="stSidebar"] [data-testid="stExpander"] {
 }
 .stTabs [aria-selected="true"] {
     color: #234da8 !important;
-    background: #eaf0ff;
+    background: linear-gradient(100deg, rgba(32,185,176,.16), rgba(57,134,232,.14), rgba(121,88,216,.16));
 }
 .stTabs [data-baseweb="tab-highlight"],
 .stTabs [data-baseweb="tab-border"] {
     background: var(--accent);
 }
 .hero {
-    background: linear-gradient(115deg, #14213d 0%, #243b68 62%, #245e70 100%);
+    background: linear-gradient(112deg, #302779 0%, #315c9b 42%, #159d9c 76%, #7958d8 100%);
     padding: 30px 34px;
     border-radius: 18px;
     margin-bottom: 22px;
@@ -430,13 +431,13 @@ with tabs[0]:
         d["label"] = d["method"].map(lab)
         fig = px.bar(d, x="label", y=d["test_acc_mean"] * 100, color="label", color_discrete_map=LABEL_COLOR,
                      text=(d["test_acc_mean"] * 100).round(1), title="Ketepatan prediksi pada data uji (%)")
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis=dict(title="", range=[max(0, d["test_acc_mean"].min() * 100 - 8), 100]))
         show(fig, 360)
     with right:
         fig = px.bar(d, x="label", y="n_sel_mean", color="label", color_discrete_map=LABEL_COLOR,
                      text=d["n_sel_mean"].round(1), title=f"Banyak fitur yang digunakan (dari {n_total})")
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="")
         show(fig, 360)
 
@@ -461,7 +462,7 @@ with tabs[0]:
         cf["label"] = cf["method"].map(lab)
         fig = px.bar(cf, x="label", y=colname, color="label", color_discrete_map=LABEL_COLOR,
                      text=cf[colname].round(3), title=f"Nilai CF semua metode pada λ = {lam5}")
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="",
                           yaxis_range=[max(0, cf[colname].min() - 0.15), cf[colname].max() + 0.08])
         show(fig, 330)
@@ -485,7 +486,7 @@ with tabs[1]:
     a, b = st.columns(2)
     with a:
         fig = go.Figure(go.Pie(labels=info["class_names"], values=info["class_counts"], hole=.55,
-                               marker=dict(colors=["#457b9d", "#e76f51"]), textinfo="label+percent"))
+                               marker=dict(colors=["#20b9b0", "#7958d8"], line=dict(color="#ffffff", width=3)), textinfo="label+percent"))
         fig.update_layout(title="Distribusi kelas (seluruh data)", showlegend=False)
         show(fig, 310)
     with b:
@@ -594,7 +595,7 @@ with tabs[2]:
         with t2:
             fig = px.bar(rt, x="Individu", y="Peluang p", text=rt["Peluang p"].map(lambda v: f"{v:.1f}%"),
                          color_discrete_sequence=["#4c78a8"])
-            fig.update_traces(textposition="outside")
+            fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
             fig.update_layout(yaxis_title="Peluang dipilih (%)", xaxis=dict(type="category"))
             show(fig, 260, key="rw")
         step(3, "One-point crossover: tukar ekor dua orang tua")
@@ -757,11 +758,13 @@ with tabs[3]:
     section("🏆 Perbandingan hasil prediksi pada data uji")
     keys = ["test_acc", "test_precision", "test_recall", "test_f1"]
     names = ["Akurasi", "Presisi", "Recall", "F1-score"]
+    metric_gradient = ["#20b9b0", "#3986e8", "#7958d8", "#d46bd3"]
     rows = [{"Metrik": n_, "Metode": lab(m), "Nilai": dsum.loc[m, f"{k}_mean"] * 100}
             for m in ALL_METHODS for k, n_ in zip(keys, names)]
     mdf = pd.DataFrame(rows)
     fig = px.bar(mdf, x="Metrik", y="Nilai", color="Metode", barmode="group", color_discrete_map=LABEL_COLOR,
                  text=mdf["Nilai"].round(1), title="Ukuran kinerja klasifikasi setiap metode (%)")
+    fig.update_traces(marker_line_width=0, opacity=0.94)
     fig.update_traces(textposition="outside", textfont_size=10)
     fig.update_layout(xaxis_title="", yaxis=dict(title="", range=[max(0, mdf["Nilai"].min() - 8), 102]))
     show(fig, 420)
@@ -822,7 +825,7 @@ with tabs[4]:
     for i, (mc, title) in enumerate(specs):
         fig = px.bar(es, x="label", y=mc, color="label", color_discrete_map=LABEL_COLOR,
                      text=es[mc].round(0 if mc != "time_s_mean" else 1), title=title)
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="", title_font_size=14)
         with cols[i]:
             show(fig, 330, key=f"eff{i}")
@@ -832,8 +835,10 @@ with tabs[4]:
     fig = go.Figure()
     for m in ["M2", "M3", "M4", "M5"]:
         g = cv[cv.method == m].groupby("evals")["best_acc_cv"].mean().reset_index()
+        # Garis tebal dengan warna spektrum membuat tiap metode mudah dibedakan.
         fig.add_trace(go.Scatter(x=g["evals"], y=g["best_acc_cv"] * 100, mode="lines", name=lab(m),
-                                 line=dict(color=METHOD_COLOR[m], width=3)))
+                                 line=dict(color=METHOD_COLOR[m], width=3.5),
+                                 connectgaps=True))
     fig.add_hline(y=dsum.loc["M1", "acc_cv_mean"] * 100, line_dash="dash", line_color=METHOD_COLOR["M1"],
                   annotation_text="M1 (semua fitur)", annotation_position="bottom right")
     fig.update_layout(xaxis_title="Jumlah evaluasi fitness", yaxis_title="Akurasi CV terbaik (%)")
@@ -860,7 +865,7 @@ with tabs[5]:
     with a:
         fig = px.bar(g, x="label", y="cf", color="label", color_discrete_map=LABEL_COLOR, text=g["cf"].round(3),
                      title=f"CF pada λ = {lam:.2f}")
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="CF",
                           yaxis_range=[max(0, g["cf"].min() - 0.15), g["cf"].max() + 0.08])
         show(fig, 370)
@@ -900,7 +905,7 @@ with tabs[6]:
     pp = pa[pa.parameter == par].sort_values("value")
     fig = px.bar(pp, x=pp["value"].astype(str), y=ycol, text=pp["n_trials"].map(lambda n: f"n={n}"),
                  color_discrete_sequence=[METHOD_COLOR[pm_]])
-    fig.update_traces(textposition="outside")
+    fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
     fig.update_layout(xaxis_title=PARAM_LABEL.get(par, par), yaxis_title="",
                       title=f"{lab(pm_)}: rata-rata per nilai {PARAM_LABEL.get(par, par)}")
     show(fig, 360)
@@ -944,7 +949,7 @@ with tabs[8]:
         sd = druns[druns.method.isin(fm)].groupby("label")["test_acc"].std().reset_index()
         sd["Std (poin)"] = sd["test_acc"] * 100
         fig = px.bar(sd, x="label", y="Std (poin)", color="label", color_discrete_map=LABEL_COLOR, text=sd["Std (poin)"].round(2))
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="Simpangan baku akurasi uji (poin %)")
         show(fig, 340, key="sens1")
         st.caption("Nilai simpangan baku yang lebih kecil berarti akurasi lebih konsisten pada pengulangan dengan seed berbeda.")
@@ -960,7 +965,7 @@ with tabs[8]:
             jr.append({"label": lab(m), "Jaccard": float(np.mean(js)) if js else np.nan})
         jd = pd.DataFrame(jr)
         fig = px.bar(jd, x="label", y="Jaccard", color="label", color_discrete_map=LABEL_COLOR, text=jd["Jaccard"].round(2))
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", marker_line_width=0, opacity=0.94)
         fig.update_layout(showlegend=False, xaxis_title="", yaxis=dict(range=[0, 1.05], title="Rata-rata Jaccard"))
         show(fig, 340, key="sens2")
         st.caption("Nilai 1 berarti semua seed memilih fitur yang sama; nilai mendekati 0 berarti pilihan fiturnya makin berbeda. Variasi pilihan fitur tidak selalu buruk, "
