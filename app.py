@@ -142,7 +142,7 @@ section[data-testid="stSidebar"] button p {text-align: left !important;}
 
 /* ---------- Kartu ---------- */
 [class*="st-key-card_"] {background: #fff; border: 1px solid rgba(120,100,200,.10) !important; border-radius: 22px;
-    box-shadow: 0 8px 28px rgba(80,60,170,.09); padding: .35rem .5rem;}
+    box-shadow: 0 8px 28px rgba(80,60,170,.09); padding: .7rem .9rem 1.5rem .9rem;}
 .ct {font-size: 1.12rem; font-weight: 800; color: #1f2a5a; margin: 2px 0 6px 0;}
 .csub {font-size: .85rem; color: #6b7194; margin: -2px 0 6px 0;}
 .kcard {display:flex; align-items:center; gap: 14px; min-height: 118px; background: #fff; border-radius: 20px; padding: 16px 18px;
@@ -167,6 +167,24 @@ section[data-testid="stSidebar"] button p {text-align: left !important;}
 :is(button[role="tab"],[data-testid="stTab"])[aria-selected="true"] p, :is(button[role="tab"],[data-testid="stTab"])[aria-selected="true"] span {color: #fff !important;}
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"], .react-aria-SelectionIndicator {display: none !important;}
 
+/* ---------- Confusion matrix ---------- */
+.cmcard {background: linear-gradient(180deg,#fbfaff,#f1eeff); border-radius: 20px; padding: 14px 14px 12px 14px;
+         border: 1px solid rgba(120,100,200,.16); height: 100%;}
+.cmcard.hl {border: 2px solid #7c4dff; box-shadow: 0 10px 26px rgba(124,77,255,.28);}
+.cmh {display:flex; justify-content: space-between; align-items:center;}
+.cmh .cmm {font-weight: 800; color: #1f2a5a; font-size: 1.05rem;}
+.cmbadge {background: linear-gradient(90deg,#2d6cdf,#8b5cf6); color:#fff; border-radius: 999px; padding: 2px 10px;
+          font-size: .78rem; font-weight: 700;}
+.cmname {color: #6b7194; font-size: .78rem; margin: 0 0 10px 0;}
+.cmgrid {display: grid; grid-template-columns: 54px 1fr 1fr; gap: 8px; align-items: center;}
+.cmax {font-size: .66rem; text-align: center; color: #6b7194; font-weight: 700; line-height: 1.1;}
+.cmay {font-size: .66rem; color: #6b7194; font-weight: 700; text-align: right; padding-right: 2px; line-height: 1.1;}
+.cmt {border-radius: 14px; text-align: center; padding: 10px 2px; min-height: 92px; display: flex; flex-direction: column;
+      justify-content: center; box-shadow: 0 4px 10px rgba(60,50,150,.12);}
+.cmt .cmv {font-size: 1.85rem; font-weight: 800; line-height: 1.1;}
+.cmt .cms {font-size: .66rem; opacity: .92; margin-top: 2px;}
+.cmf {margin-top: 10px; font-size: .74rem; color: #6b7194; text-align: center;}
+
 /* ---------- Tabel HTML ---------- */
 .tbl {width: 100%; border-collapse: separate; border-spacing: 0; font-size: .84rem;}
 .tbl th {background: #e9e7fb; color: #2b3158; padding: 8px 8px; text-align: left; font-weight: 700; white-space: nowrap;}
@@ -177,11 +195,11 @@ section[data-testid="stSidebar"] button p {text-align: left !important;}
 .tbl tr.hl td:first-child {border-radius: 12px 0 0 12px;} .tbl tr.hl td:last-child {border-radius: 0 12px 12px 0;}
 
 /* ---------- Komponen lain ---------- */
-.take {display:flex; gap: 12px; align-items:flex-start; margin: 10px 0; color: #2b3158; font-size: .95rem; line-height: 1.45;}
+.take {display:flex; gap: 12px; align-items:flex-start; margin: 12px 0; color: #2b3158; font-size: .95rem; line-height: 1.45;}
 .take .ic {flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; color:#fff; text-align:center; line-height: 28px; font-weight: 800;}
 .ic-ok {background: linear-gradient(135deg,#22c58b,#16a085);} .ic-info {background: linear-gradient(135deg,#4f8cff,#6a4fe0);}
 .ic-warn {background: linear-gradient(135deg,#f6b73c,#ef7d4a);}
-.meaning {background: linear-gradient(135deg,#ebe7ff,#f4f1ff); border-radius: 16px; padding: 14px 16px; margin-bottom: 8px; color:#2b3158; font-size: .9rem;}
+.meaning {background: linear-gradient(135deg,#ebe7ff,#f4f1ff); border-radius: 16px; padding: 14px 16px; margin: 6px 0 10px 0; color:#2b3158; font-size: .9rem;}
 .meaning b {color: #1f2a5a;}
 .note {border-left: 5px solid #6a4fe0; background: linear-gradient(90deg, rgba(106,79,224,.12), rgba(106,79,224,.02));
        padding: 10px 14px; border-radius: 8px; margin: 8px 0 12px 0; font-size: .93rem; color:#2b3158;}
@@ -370,21 +388,26 @@ rep = druns[druns.is_representative].set_index("method")
 # =====================================================================
 # Fungsi bantu hasil
 # =====================================================================
-def cm_figure(r, cn, m):
+def cm_html(m, r, cn):
     tn, fp, fn, tp = int(r.tn), int(r.fp), int(r.fn), int(r.tp)
-    mx, mxe = max(tn, tp, 1), max(fp, fn, 1)
-    zc = lambda v: 0.35 + 0.65 * v / mx                      # sel benar
-    ze = lambda v: 0.0 if v == 0 else -(0.4 + 0.6 * v / mxe)   # sel salah
-    z = [[zc(tn), ze(fp)], [ze(fn), zc(tp)]]
-    fig = go.Figure(go.Heatmap(z=z, x=cn, y=cn, zmin=-1, zmax=1, showscale=False, xgap=4, ygap=4, hoverinfo="skip",
-                               colorscale=[[0, "#e8556a"], [0.5, "#eef0f8"], [1, "#5a46d6"]]))
-    for (yi, xi, v, zz) in [(0, 0, tn, z[0][0]), (0, 1, fp, z[0][1]), (1, 0, fn, z[1][0]), (1, 1, tp, z[1][1])]:
-        fig.add_annotation(x=cn[xi], y=cn[yi], text=f"<b>{v}</b>", showarrow=False,
-                           font=dict(size=24, color="#fff" if abs(zz) > 0.45 else "#1f2a5a"))
-    fig.update_layout(title=dict(text=f"<b>{m}</b> · acc {r.test_acc * 100:.1f}%", x=0.5, font=dict(size=14)),
-                      xaxis=dict(title="Prediksi", tickfont=dict(size=11)),
-                      yaxis=dict(title="Aktual", autorange="reversed", tickfont=dict(size=11)))
-    return fig
+    N, err = tn + fp + fn + tp, fp + fn
+
+    def tile(v, ok, sub):
+        if ok:
+            bg, col = "linear-gradient(135deg,#4f46e5,#8b5cf6)", "#fff"
+        elif v > 0:
+            bg, col = "linear-gradient(135deg,#ee5d7a,#f5a05c)", "#fff"
+        else:
+            bg, col = "#eceef8", "#9aa0bd"
+        return f'<div class="cmt" style="background:{bg};color:{col}"><div class="cmv">{v}</div><div class="cms">{sub}</div></div>'
+
+    hl = " hl" if m == "M5" else ""
+    return (f'<div class="cmcard{hl}"><div class="cmh"><span class="cmm">{m}</span>'
+            f'<span class="cmbadge">acc {r.test_acc * 100:.1f}%</span></div><div class="cmname">{METHOD_SHORT[m]}</div>'
+            f'<div class="cmgrid"><div></div><div class="cmax">Prediksi<br>{cn[0]}</div><div class="cmax">Prediksi<br>{cn[1]}</div>'
+            f'<div class="cmay">Aktual<br>{cn[0]}</div>{tile(tn, True, "benar")}{tile(fp, False, "salah alarm")}'
+            f'<div class="cmay">Aktual<br>{cn[1]}</div>{tile(fn, False, "terlewat")}{tile(tp, True, "benar")}</div>'
+            f'<div class="cmf">{err} salah dari {N} data uji</div></div>')
 
 
 def meaning_text(m):
@@ -492,13 +515,22 @@ def page_beranda():
     with t[1]:
         with card():
             ctitle("🗂️ Confusion matrix", "Run representatif tiap metode (akurasi CV tertinggi di data latih). "
-                                          "Ungu = prediksi benar, merah = salah.")
+                                          "Ungu = prediksi benar, oranye-merah = salah, abu-abu = tidak ada kesalahan.")
             cn = info["class_names"]
-            cols = st.columns(5)
+            legend = (f'<div class="cmcard"><div class="cmh"><span class="cmm">Cara membaca</span></div>'
+                      f'<div class="cmname">Kelas positif: {info["positive_class"]}</div>'
+                      f'<div style="font-size:.84rem;color:#2b3158;line-height:1.7">'
+                      f'<span class="mtag" style="background:linear-gradient(135deg,#4f46e5,#8b5cf6)">benar</span> prediksi sesuai kenyataan<br>'
+                      f'<span class="mtag" style="background:linear-gradient(135deg,#ee5d7a,#f5a05c)">salah</span> prediksi keliru<br>'
+                      f'<span class="mtag" style="background:#9aa0bd">0</span> tidak ada kesalahan jenis itu<br><br>'
+                      f'<b>Kanan-atas</b> = salah alarm (FP).<br><b>Kiri-bawah</b> = kasus {info["positive_class"]} yang terlewat (FN).<br>'
+                      f'Kartu ungu bergaris = metode usulan (M5).</div></div>')
+            row1 = st.columns(3)
+            st.markdown('<div style="height:10px"></div>', unsafe_allow_html=True)
+            row2 = st.columns(3)
             for i, m in enumerate(ALL_METHODS):
-                with cols[i]:
-                    show(cm_figure(rep.loc[m], cn, m), 285, key=f"cm{i}")
-            st.caption(f"Kiri-bawah (FN) = kasus {info['positive_class']} yang terlewat; kanan-atas (FP) = salah alarm.")
+                (row1 if i < 3 else row2)[i % 3].markdown(cm_html(m, rep.loc[m], cn), unsafe_allow_html=True)
+            row2[2].markdown(legend, unsafe_allow_html=True)
         with card():
             ctitle("📋 Metrik lengkap (rata-rata ± simpangan baku antar seed)")
             rows = []
@@ -599,7 +631,7 @@ def page_beranda():
             pb = pb.apply(lambda col: col.map(lambda v: "–" if pd.isna(v) else (f"{v:g}" if isinstance(v, (int, float)) else v)))
             table(pb)
             st.caption(f"{CFG['tune_trials']} percobaan acak per metode · {CFG['tune_evals']:,} evaluasi per percobaan · "
-                       f"seed tuning {CFG['tune_seed']}. Analisis pengaruh tiap parameter ada di menu <b>Parameter</b>.")
+                       f"seed tuning {CFG['tune_seed']}. Nilai yang dicoba ada di menu <b>Parameter</b>.")
 
 
 # =====================================================================
@@ -749,32 +781,21 @@ SPACE = [("C (SVM)", "0,1 · 1 · 10 · 100", "M1–M5"), ("γ (SVM)", "0,001 ·
 
 
 def page_parameter():
-    hero("Parameter & Tuning", "Ruang pencarian Random Search dan pengaruh tiap parameter",
+    hero("Parameter & Tuning", "Nilai parameter yang dicoba dan parameter terbaik",
          ["🎲 Random Search", "⚙️ Hyperparameter"])
     with card():
-        ctitle("🎲 Ruang pencarian parameter",
+        ctitle("🎲 Nilai parameter yang dicoba",
                f"Random Search: {CFG['tune_trials']} percobaan per metode, {CFG['tune_evals']:,} evaluasi per percobaan, "
                f"validasi {CFG['n_folds']}-fold CV pada data latih.")
         table(pd.DataFrame(SPACE, columns=["Parameter", "Nilai kandidat", "Dipakai oleh"]))
     with card():
-        ctitle("📈 Pengaruh nilai parameter")
-        c = st.columns(3)
-        pm_ = c[0].selectbox("Metode", ["M2", "M3", "M4", "M5"], format_func=lab)
-        pa = PARAM[(PARAM.dataset == ds) & (PARAM.method == pm_)]
-        plist = list(dict.fromkeys(pa["parameter"]))
-        par = c[1].selectbox("Parameter", plist, format_func=lambda p: PARAM_LABEL.get(p, p))
-        ycol = c[2].selectbox("Ditampilkan", ["tuning_score_mean", "acc_cv_mean", "n_sel_mean", "time_s_mean"],
-                              format_func={"tuning_score_mean": "Skor tuning", "acc_cv_mean": "Akurasi CV",
-                                           "n_sel_mean": "Jumlah fitur", "time_s_mean": "Waktu (detik)"}.get)
-        pp = pa[pa.parameter == par].sort_values("value")
-        fig = px.bar(pp, x=pp["value"].astype(str), y=ycol, text=pp["n_trials"].map(lambda n: f"n={n}"),
-                     color_discrete_sequence=[METHOD_COLOR[pm_]])
-        fig.update_traces(textposition="outside")
-        fig.update_layout(xaxis_title=PARAM_LABEL.get(par, par), yaxis_title="",
-                          title=f"{lab(pm_)}: rata-rata per nilai {PARAM_LABEL.get(par, par)}")
-        show(fig, 360, key="parinf")
-        note("Jumlah percobaan Random Search sedikit dan parameter berubah bersamaan, sehingga grafik ini menunjukkan "
-             "<b>kecenderungan</b>, bukan efek sebab-akibat murni. <i>n</i> = banyak percobaan yang memakai nilai itu.", "warn")
+        ctitle(f"🏆 Parameter terbaik ({ds})", "Konfigurasi dengan skor tuning tertinggi untuk tiap metode; dipakai pada run final.")
+        pb = pd.DataFrame(BEST[ds]).T
+        pb.index = [lab(m) for m in pb.index]
+        pb = pb.rename(columns=PARAM_LABEL).reset_index().rename(columns={"index": "Metode"})
+        pb = pb.apply(lambda col: col.map(lambda v: "–" if pd.isna(v) else (f"{v:g}" if isinstance(v, (int, float)) else v)))
+        table(pb)
+        st.caption("Tanda – berarti parameter itu tidak dipakai oleh metode tersebut.")
 
 
 # =====================================================================
