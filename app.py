@@ -3,11 +3,13 @@ Dashboard hasil eksperimen: Hybrid GA-SA-SVM dengan Modified Fitness
 untuk seleksi fitur (Breast Cancer Wisconsin & Ionosphere).
 
 Jalankan lokal :  streamlit run app.py
+(Butuh .streamlit/config.toml bertema terang agar tampilan sesuai desain.)
 """
 import json
 import math
 from itertools import combinations
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
@@ -15,9 +17,6 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-# =====================================================================
-# Konfigurasi halaman & gaya
-# =====================================================================
 st.set_page_config(page_title="GA-SA-SVM Dashboard", page_icon="🧬", layout="wide",
                    initial_sidebar_state="expanded")
 
@@ -27,94 +26,202 @@ METHOD_NAMES = {"M1": "SVM (tanpa seleksi fitur)", "M2": "GA-SVM", "M3": "SA-SVM
                 "M4": "GA-SA-SVM", "M5": "GA-SA-SVM Modified"}
 METHOD_LABEL = {"M1": "M1 · SVM", "M2": "M2 · GA-SVM", "M3": "M3 · SA-SVM",
                 "M4": "M4 · GA-SA-SVM", "M5": "M5 · GA-SA-SVM Mod."}
-METHOD_COLOR = {"M1": "#8d99ae", "M2": "#4c78a8", "M3": "#f58518", "M4": "#2a9d8f", "M5": "#e63946"}
-METHOD_GRAD = {"M1": ("#5c677d", "#9aa5b1"), "M2": ("#2f5f98", "#6aa0d8"), "M3": ("#e07400", "#ffb347"),
-               "M4": ("#1f8a7d", "#4cd1b0"), "M5": ("#c9283a", "#ff7b86")}
+METHOD_SHORT = {"M1": "SVM", "M2": "GA-SVM", "M3": "SA-SVM", "M4": "GA-SA-SVM", "M5": "GA-SA-SVM Modified"}
+METHOD_COLOR = {"M1": "#94a3b8", "M2": "#5b8def", "M3": "#f59e42", "M4": "#22b8a8", "M5": "#7c4dff"}
 LABEL_COLOR = {METHOD_LABEL[m]: c for m, c in METHOD_COLOR.items()}
-GRADS = {"navy": ("#1d3557", "#457b9d"), "ocean": ("#2193b0", "#4fc3dc"), "purple": ("#5f5fc4", "#9b5de5"),
-         "sunset": ("#f2784b", "#e63946"), "mint": ("#0f9b8e", "#43c59e")}
+METRIC_COLOR = {"Akurasi": "#26c6c0", "Presisi": "#6c5ce7", "Recall": "#6fb7ff", "F1-Score": "#f48fd0"}
+GRADS = {"navy": ("#2b3a8f", "#5a6fe0"), "ocean": ("#1f8fd6", "#5ec2f2"), "purple": ("#6a4fe0", "#a77bf5"),
+         "sunset": ("#e8664a", "#f4a261"), "mint": ("#12a8a0", "#44cdb8")}
 ALL_METHODS = list(METHOD_NAMES.keys())
 PARAM_LABEL = {"C": "C (SVM)", "gamma": "γ (SVM)", "pop": "Ukuran populasi", "pc": "Prob. crossover",
                "pm": "Prob. mutasi", "T0": "Suhu awal T₀", "beta": "Faktor pendinginan β",
                "N": "Iterasi per suhu N", "lam": "Bobot λ"}
 
-st.markdown("""
+# ---------------------------------------------------------------------
+# Ilustrasi SVG (logo, heliks DNA, ikon KPI)
+# ---------------------------------------------------------------------
+def dna_svg(w=320, h=260, turns=2.0, gid="dna", rot=28, sw=4, rungs=True, c1="#4fd1c5", c2="#a78bfa"):
+    n = 70
+    amp = w * 0.30
+    p1, p2, rg = [], [], []
+    for i in range(n + 1):
+        t = i / n
+        y = t * h
+        s = math.sin(2 * math.pi * turns * t)
+        p1.append((w / 2 + amp * s, y))
+        p2.append((w / 2 - amp * s, y))
+        if rungs and i % 3 == 0:
+            rg.append(f'<line x1="{p1[-1][0]:.1f}" y1="{y:.1f}" x2="{p2[-1][0]:.1f}" y2="{y:.1f}" '
+                      f'stroke="url(#{gid})" stroke-width="{max(1, sw - 2)}" stroke-opacity=".55" stroke-linecap="round"/>')
+    d1 = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in p1)
+    d2 = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in p2)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/>'
+            f'<stop offset="1" stop-color="{c2}"/></linearGradient></defs>'
+            f'<g transform="rotate({rot} {w / 2} {h / 2})">{"".join(rg)}'
+            f'<path d="{d1}" fill="none" stroke="url(#{gid})" stroke-width="{sw}" stroke-linecap="round"/>'
+            f'<path d="{d2}" fill="none" stroke="url(#{gid})" stroke-width="{sw}" stroke-linecap="round" stroke-opacity=".8"/>'
+            f'</g></svg>')
+
+
+ICON_PATHS = {
+    "target": '<circle cx="24" cy="26" r="16"/><circle cx="24" cy="26" r="9"/><circle cx="24" cy="26" r="2.5" fill="currentFill"/>'
+              '<path d="M24 26 L41 9"/><path d="M33 8 L41 8 L41 16"/>',
+    "layers": '<path d="M24 7 L43 17 L24 27 L5 17 Z"/><path d="M5 25 L24 35 L43 25"/><path d="M5 33 L24 43 L43 33"/>',
+    "trend": '<path d="M5 37 L17 24 L26 31 L43 11"/><path d="M32 11 L43 11 L43 22"/>',
+    "trend_down": '<path d="M5 11 L17 24 L26 17 L43 37"/><path d="M32 37 L43 37 L43 26"/>',
+    "bolt": '<path d="M27 4 L9 28 L22 28 L18 44 L39 17 L25 17 Z"/>',
+}
+
+
+def icon_svg(kind, c1="#22c1c3", c2="#6c5ce7", size=52):
+    gid = f"ic{kind}"
+    body = ICON_PATHS[kind].replace("currentFill", f"url(#{gid})")
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 48 48" fill="none" stroke="url(#{gid})" stroke-width="3.4" '
+            f'stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="1">'
+            f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient></defs>{body}</svg>')
+
+
+WAVE = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'>"
+        "<defs><linearGradient id='a' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#7b61ff' stop-opacity='0'/>"
+        "<stop offset='1' stop-color='#b388ff' stop-opacity='.7'/></linearGradient></defs>"
+        "<path d='M0 300 L0 170 C80 110 160 125 220 92 C300 50 360 42 400 8 L400 300 Z' fill='url(#a)'/>"
+        "<path d='M0 300 L0 235 C100 195 200 205 400 118 L400 300 Z' fill='#22d3ee' fill-opacity='.22'/></svg>")
+WAVE_URL = "data:image/svg+xml;utf8," + quote(WAVE)
+
+CSS = """
 <style>
-.stApp {background-image: radial-gradient(circle at 0% 0%, rgba(42,157,143,.13), transparent 38%),
-                          radial-gradient(circle at 100% 0%, rgba(155,93,229,.10), transparent 36%),
-                          radial-gradient(circle at 50% 100%, rgba(230,57,70,.06), transparent 40%);}
+[data-testid="stAppViewContainer"] {background: #f4f2fc;
+    background-image: radial-gradient(circle at 100% 0%, rgba(124,77,255,.10), transparent 32%),
+                      radial-gradient(circle at 0% 100%, rgba(34,184,168,.08), transparent 34%);}
+[data-testid="stHeader"] {background: transparent;}
+.block-container {padding-top: 1.2rem; max-width: 1450px;}
+html, body, [data-testid="stMarkdownContainer"], .stApp {font-family: "Inter","Segoe UI",system-ui,sans-serif;}
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {color: #2b3158;}
+
+/* ---------- Sidebar ---------- */
 section[data-testid="stSidebar"] > div:first-child {
-    background-image: linear-gradient(180deg, rgba(29,53,87,.22) 0%, rgba(42,157,143,.14) 100%);}
-.block-container {padding-top: 1.4rem; max-width: 1400px;}
+    background: url("__WAVE__") bottom / 100% 36% no-repeat,
+                linear-gradient(185deg, #1b2a6b 0%, #2f2f9a 45%, #5a3cc4 100%);}
+section[data-testid="stSidebar"] * {color: #fff;}
+section[data-testid="stSidebar"] hr {border-color: rgba(255,255,255,.18);}
+.brand {display:flex; align-items:center; gap:10px; margin: 6px 0 14px 0;}
+.brand .bt {font-weight: 800; font-size: 1.12rem; line-height: 1.15;}
+section[data-testid="stSidebar"] button {justify-content: flex-start; border: none; border-radius: 14px;
+    padding: .55rem .9rem; font-weight: 600;}
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {background: transparent;}
+section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {background: rgba(255,255,255,.12);}
+section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+    background: linear-gradient(90deg, rgba(255,255,255,.28), rgba(255,255,255,.12)); box-shadow: none;}
+section[data-testid="stSidebar"] [data-baseweb="select"] {background: rgba(255,255,255,.18) !important; border-radius: 14px !important;}
+section[data-testid="stSidebar"] [data-baseweb="select"] div {background: transparent !important; border-color: transparent !important;}
+section[data-testid="stSidebar"] [data-baseweb="select"] * {color: #fff !important; -webkit-text-fill-color: #fff !important;}
+section[data-testid="stSidebar"] [data-baseweb="select"] svg {fill: #fff !important;}
+section[data-testid="stSidebar"] button > div {justify-content: flex-start !important; width: 100%;}
+section[data-testid="stSidebar"] .react-aria-ComboBox [role="group"] {background: rgba(255,255,255,.18) !important;
+    border: 1px solid rgba(255,255,255,.32) !important; border-radius: 14px !important;}
+section[data-testid="stSidebar"] .react-aria-ComboBox input {color: #fff !important; -webkit-text-fill-color: #fff !important;
+    background: transparent !important;}
+section[data-testid="stSidebar"] .react-aria-ComboBox button {background: transparent !important;}
+section[data-testid="stSidebar"] .react-aria-ComboBox svg {fill: #fff !important;}
+section[data-testid="stSidebar"] button p {text-align: left !important;}
+.sidelabel {font-weight: 700; font-size: .95rem; margin: 6px 0 4px 2px;}
+.sidecap {font-size: .78rem; opacity: .8; margin-top: 8px; line-height: 1.5;}
 
-/* Tab berbentuk pil dengan gradient pada tab aktif */
-.stTabs [data-baseweb="tab-list"] {gap: 8px; flex-wrap: wrap;}
-.stTabs [data-baseweb="tab"] {border-radius: 999px; padding: 6px 16px; height: auto;
-    background: rgba(128,128,128,.12); transition: all .15s;}
-.stTabs [data-baseweb="tab"]:hover {background: rgba(42,157,143,.22);}
-.stTabs [aria-selected="true"] {background: linear-gradient(90deg,#1d8a7c,#457b9d 60%,#7b5fc4);}
-.stTabs [aria-selected="true"] p, .stTabs [aria-selected="true"] span {color: #fff !important; font-weight: 700;}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display: none;}
+/* ---------- Hero ---------- */
+.hero {position: relative; overflow: hidden; background: linear-gradient(115deg,#1a2870 0%,#2f3fb5 45%,#6b46d8 100%);
+       padding: 26px 34px; border-radius: 22px; margin-bottom: 16px; box-shadow: 0 10px 30px rgba(47,63,181,.30);}
+.hero .t {color:#fff; font-size: 2.15rem; font-weight: 800; line-height: 1.15; position: relative; z-index: 2;}
+.hero .s {color:#e7ebff; font-size: 1.05rem; margin-top: 6px; position: relative; z-index: 2;}
+.hero .tags {position: relative; z-index: 2; margin-top: 14px;}
+.hero .tag {display:inline-block; background: rgba(255,255,255,.16); color:#fff; border: 1px solid rgba(255,255,255,.18);
+            border-radius: 999px; padding: 5px 14px; margin: 0 8px 0 0; font-size: .85rem; font-weight: 600;}
+.hero .dna {position: absolute; right: 30px; top: -40px; opacity: .8; z-index: 1;}
+.hero .glow {position: absolute; right: -60px; top: -60px; width: 340px; height: 340px; border-radius: 50%;
+             background: radial-gradient(circle, rgba(167,139,250,.55), transparent 65%);}
 
-/* Hero */
-.hero {background: linear-gradient(120deg,#1d3557 0%,#457b9d 45%,#2a9d8f 75%,#7b5fc4 100%);
-       padding: 28px 34px; border-radius: 20px; margin-bottom: 18px;
-       box-shadow: 0 8px 28px rgba(29,53,87,.28);}
-.hero .t {color:#fff; font-size: 2.05rem; font-weight: 800; line-height: 1.2;}
-.hero .s {color:#eaf3f7; font-size: 1.02rem; margin-top: 6px;}
-.hero .tag {display:inline-block; background: rgba(255,255,255,.2); color:#fff; border-radius: 999px;
-            padding: 3px 13px; margin: 12px 6px 0 0; font-size: .8rem;}
+/* ---------- Kartu ---------- */
+[class*="st-key-card_"] {background: #fff; border: 1px solid rgba(120,100,200,.10) !important; border-radius: 22px;
+    box-shadow: 0 8px 28px rgba(80,60,170,.09); padding: .35rem .5rem;}
+.ct {font-size: 1.12rem; font-weight: 800; color: #1f2a5a; margin: 2px 0 6px 0;}
+.csub {font-size: .85rem; color: #6b7194; margin: -2px 0 6px 0;}
+.kcard {display:flex; align-items:center; gap: 14px; min-height: 118px; background: #fff; border-radius: 20px; padding: 16px 18px;
+        box-shadow: 0 8px 26px rgba(80,60,170,.10); border: 1px solid rgba(120,100,200,.08); height: 100%;}
+.kcard .kl {font-size: .9rem; color: #2b3158; font-weight: 600;}
+.kcard .kv {font-size: 2.05rem; font-weight: 800; color: #1f2a5a; line-height: 1.15;}
+.kcard .ks {font-size: .8rem; color: #6b7194;}
+.gk {border-radius: 16px; padding: 14px 16px; height: 100%; color: #fff; box-shadow: 0 6px 18px rgba(60,50,150,.18);}
+.gk .l {font-size: .74rem; opacity: .92; text-transform: uppercase; letter-spacing: .05em; color:#fff;}
+.gk .v {font-size: 1.75rem; font-weight: 800; line-height: 1.25; color:#fff;}
+.gk .s {font-size: .8rem; opacity: .93; color:#fff;}
 
-/* Kartu KPI & kartu metode: gradient + teks putih */
-.kpi {border-radius: 16px; padding: 16px 18px; height: 100%; color: #fff;
-      box-shadow: 0 6px 18px rgba(0,0,0,.16);}
-.kpi .l {font-size: .74rem; opacity: .9; text-transform: uppercase; letter-spacing: .06em;}
-.kpi .v {font-size: 1.95rem; font-weight: 800; line-height: 1.25;}
-.kpi .s {font-size: .82rem; opacity: .92;}
-.mcard {border-radius: 16px; padding: 14px 16px; color:#fff; box-shadow: 0 6px 16px rgba(0,0,0,.16); height: 100%;}
-.mcard .n {font-size: .82rem; font-weight: 700; opacity: .95;}
-.mcard .v {font-size: 1.7rem; font-weight: 800; line-height: 1.2;}
-.mcard .s {font-size: .78rem; opacity: .92;}
+/* ---------- Tab berbentuk pil ---------- */
+[role="tablist"] {gap: 12px !important; padding: 2px 2px 12px 2px !important; background: transparent !important;}
+:is(button[role="tab"],[data-testid="stTab"]) {flex: 1 1 0 !important; justify-content: center !important; height: 52px !important;
+    background: #fff !important; border-radius: 16px !important; border: 1px solid rgba(120,100,200,.10) !important;
+    box-shadow: 0 4px 16px rgba(90,70,170,.09) !important; margin: 0 !important;}
+:is(button[role="tab"],[data-testid="stTab"]) p {color: #2b3158 !important; font-weight: 700 !important;}
+:is(button[role="tab"],[data-testid="stTab"]):hover {background: #f0edff !important;}
+:is(button[role="tab"],[data-testid="stTab"])[aria-selected="true"] {background: linear-gradient(90deg,#2d6cdf,#6a4fe0 60%,#8b5cf6) !important;
+    box-shadow: 0 8px 20px rgba(90,70,220,.35) !important; border-color: transparent !important;}
+:is(button[role="tab"],[data-testid="stTab"])[aria-selected="true"] p, :is(button[role="tab"],[data-testid="stTab"])[aria-selected="true"] span {color: #fff !important;}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"], .react-aria-SelectionIndicator {display: none !important;}
 
-/* Judul seksi bergradient */
-.sec {margin: 1.1rem 0 .15rem 0;}
-.sec span {font-size: 1.5rem; font-weight: 800;
-    background: linear-gradient(90deg,#2a9d8f,#457b9d 55%,#9b5de5);
-    -webkit-background-clip: text; background-clip: text; color: transparent;}
-.secsub {opacity: .75; font-size: .92rem; margin-bottom: .5rem;}
+/* ---------- Tabel HTML ---------- */
+.tbl {width: 100%; border-collapse: separate; border-spacing: 0; font-size: .84rem;}
+.tbl th {background: #e9e7fb; color: #2b3158; padding: 8px 8px; text-align: left; font-weight: 700; white-space: nowrap;}
+.tbl th:first-child {border-radius: 12px 0 0 12px;} .tbl th:last-child {border-radius: 0 12px 12px 0;}
+.tbl td {padding: 9px 8px; color: #2b3158;}
+.tbl tr:nth-child(even) td {background: #f7f6fd;}
+.tbl tr.hl td {background: linear-gradient(90deg,#7c4dff,#a259ff); color: #fff; font-weight: 700;}
+.tbl tr.hl td:first-child {border-radius: 12px 0 0 12px;} .tbl tr.hl td:last-child {border-radius: 0 12px 12px 0;}
 
-/* Catatan */
-.note {border-left: 5px solid; border-image: linear-gradient(180deg,#2a9d8f,#457b9d) 1;
-       background: linear-gradient(90deg, rgba(69,123,157,.14), rgba(69,123,157,.03));
-       padding: 10px 14px; border-radius: 6px; margin: 8px 0 12px 0; font-size: .93rem;}
-.warn {border-image: linear-gradient(180deg,#f2b134,#e76f51) 1;
-       background: linear-gradient(90deg, rgba(233,168,32,.17), rgba(233,168,32,.03));}
-.good {border-image: linear-gradient(180deg,#2a9d8f,#43c59e) 1;
-       background: linear-gradient(90deg, rgba(42,157,143,.17), rgba(42,157,143,.03));}
-
-.chip {display:inline-block; padding: 3px 11px; margin: 3px; border-radius: 999px;
-       background: linear-gradient(90deg, rgba(42,157,143,.25), rgba(69,123,157,.25)); font-size: .82rem;}
+/* ---------- Komponen lain ---------- */
+.take {display:flex; gap: 12px; align-items:flex-start; margin: 10px 0; color: #2b3158; font-size: .95rem; line-height: 1.45;}
+.take .ic {flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; color:#fff; text-align:center; line-height: 28px; font-weight: 800;}
+.ic-ok {background: linear-gradient(135deg,#22c58b,#16a085);} .ic-info {background: linear-gradient(135deg,#4f8cff,#6a4fe0);}
+.ic-warn {background: linear-gradient(135deg,#f6b73c,#ef7d4a);}
+.meaning {background: linear-gradient(135deg,#ebe7ff,#f4f1ff); border-radius: 16px; padding: 14px 16px; margin-bottom: 8px; color:#2b3158; font-size: .9rem;}
+.meaning b {color: #1f2a5a;}
+.note {border-left: 5px solid #6a4fe0; background: linear-gradient(90deg, rgba(106,79,224,.12), rgba(106,79,224,.02));
+       padding: 10px 14px; border-radius: 8px; margin: 8px 0 12px 0; font-size: .93rem; color:#2b3158;}
+.warn {border-left-color: #ef9a3a; background: linear-gradient(90deg, rgba(239,154,58,.16), rgba(239,154,58,.03));}
+.good {border-left-color: #22b8a8; background: linear-gradient(90deg, rgba(34,184,168,.16), rgba(34,184,168,.03));}
+.chip {display:inline-block; padding: 3px 11px; margin: 3px; border-radius: 999px; background: #ece9ff; color:#3b3590; font-size: .82rem;}
 .mtag {display:inline-block; padding: 2px 10px; border-radius: 8px; color:#fff; font-weight:700; font-size:.82rem;}
 .bit {display:inline-block; width: 32px; height: 32px; line-height: 32px; text-align:center; border-radius: 9px;
       margin: 2px; font-weight: 800; color:#fff; font-family: monospace;}
 .step {display:inline-block; width: 28px; height: 28px; line-height: 28px; text-align:center; border-radius: 50%;
-       color:#fff; font-weight: 800; margin-right: 8px; background: linear-gradient(135deg,#2a9d8f,#7b5fc4);}
+       color:#fff; font-weight: 800; margin-right: 8px; background: linear-gradient(135deg,#2d6cdf,#8b5cf6);}
+.sec {margin: 1rem 0 .1rem 0;}
+.sec span {font-size: 1.35rem; font-weight: 800; background: linear-gradient(90deg,#2d6cdf,#8b5cf6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;}
+.secsub {color: #6b7194; font-size: .9rem; margin-bottom: .4rem;}
+.stDownloadButton button {border-radius: 12px; border: 1px solid #d9d4f5; background: #fff;}
 </style>
-""", unsafe_allow_html=True)
+""".replace("__WAVE__", WAVE_URL)
+st.markdown(CSS, unsafe_allow_html=True)
 
 
 # =====================================================================
-# Helper
+# Helper tampilan
 # =====================================================================
 def show(fig, height=None, key=None):
-    """Tampilkan grafik Plotly (kompatibel lintas versi Streamlit)."""
+    """Grafik Plotly dengan gaya seragam (kompatibel lintas versi Streamlit)."""
     if height:
         fig.update_layout(height=height)
-    fig.update_layout(margin=dict(l=10, r=10, t=50, b=10), legend_title_text="")
+    fig.update_layout(margin=dict(l=10, r=10, t=44, b=10), legend_title_text="", paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#2b3158"))
+    fig.update_xaxes(gridcolor="#ece9f8", zerolinecolor="#ece9f8", linecolor="#d9d5f0", automargin=True)
+    fig.update_yaxes(gridcolor="#ece9f8", zerolinecolor="#ece9f8", linecolor="#d9d5f0", automargin=True)
     try:
-        st.plotly_chart(fig, width="stretch", key=key)
+        fig.update_traces(marker_cornerradius=6, selector=dict(type="bar"))
+    except Exception:
+        pass
+    try:
+        st.plotly_chart(fig, theme=None, width="stretch", key=key)
     except TypeError:
-        st.plotly_chart(fig, use_container_width=True, key=key)
+        st.plotly_chart(fig, theme=None, use_container_width=True, key=key)
 
 
 def table(df, **kw):
@@ -124,23 +231,34 @@ def table(df, **kw):
         st.dataframe(df, use_container_width=True, hide_index=True, **kw)
 
 
+_card_n = [0]
+
+
+def card():
+    _card_n[0] += 1
+    return st.container(border=True, key=f"card_{_card_n[0]}")
+
+
+def ctitle(text, sub=""):
+    st.markdown(f'<div class="ct">{text}</div>' + (f'<div class="csub">{sub}</div>' if sub else ""), unsafe_allow_html=True)
+
+
+def kpi_icon(col, kind, label, value, sub, c1, c2, vcolor=None):
+    vc = f' style="color:{vcolor}"' if vcolor else ""
+    col.markdown(f'<div class="kcard"><div>{icon_svg(kind, c1, c2)}</div><div><div class="kl">{label}</div>'
+                 f'<div class="kv"{vc}>{value}</div><div class="ks">{sub}</div></div></div>', unsafe_allow_html=True)
+
+
 def kpi(col, label, value, sub="", grad="navy"):
     c1, c2 = GRADS[grad]
-    col.markdown(f'<div class="kpi" style="background:linear-gradient(135deg,{c1},{c2})">'
+    col.markdown(f'<div class="gk" style="background:linear-gradient(135deg,{c1},{c2})">'
                  f'<div class="l">{label}</div><div class="v">{value}</div><div class="s">{sub}</div></div>',
                  unsafe_allow_html=True)
 
 
-def mcard(col, m, value, sub):
-    c1, c2 = METHOD_GRAD[m]
-    col.markdown(f'<div class="mcard" style="background:linear-gradient(135deg,{c1},{c2})">'
-                 f'<div class="n">{METHOD_LABEL[m]}</div><div class="v">{value}</div><div class="s">{sub}</div></div>',
-                 unsafe_allow_html=True)
-
-
 def section(title, sub=""):
-    st.markdown(f'<div class="sec"><span>{title}</span></div>'
-                + (f'<div class="secsub">{sub}</div>' if sub else ""), unsafe_allow_html=True)
+    st.markdown(f'<div class="sec"><span>{title}</span></div>' + (f'<div class="secsub">{sub}</div>' if sub else ""),
+                unsafe_allow_html=True)
 
 
 def note(text, kind=""):
@@ -149,6 +267,11 @@ def note(text, kind=""):
 
 def step(n, text):
     st.markdown(f'<span class="step">{n}</span><b>{text}</b>', unsafe_allow_html=True)
+
+
+def take(kind, text):
+    sym = {"ok": "✓", "info": "i", "warn": "!"}[kind]
+    st.markdown(f'<div class="take"><div class="ic ic-{kind}">{sym}</div><div>{text}</div></div>', unsafe_allow_html=True)
 
 
 def pct(x, d=1):
@@ -160,13 +283,29 @@ def lab(m):
 
 
 def bits(s, colors=None, ring=None):
-    """Render kromosom biner sebagai kotak berwarna."""
     out = []
     for i, ch in enumerate(s):
-        bg = colors[i] if colors else ("#2a9d8f" if ch == "1" else "#9aa5b1")
+        bg = colors[i] if colors else ("#22b8a8" if ch == "1" else "#b4bccb")
         ol = "outline:3px solid #ffd166;" if ring is not None and i == ring else ""
         out.append(f'<span class="bit" style="background:{bg};{ol}">{ch}</span>')
     return "".join(out)
+
+
+def html_table(df, highlight=None):
+    head = "".join(f"<th>{c}</th>" for c in df.columns)
+    rows = []
+    for _, r in df.iterrows():
+        cls = ' class="hl"' if highlight is not None and r.iloc[0] == highlight else ""
+        rows.append(f"<tr{cls}>" + "".join(f"<td>{v}</td>" for v in r.values) + "</tr>")
+    st.markdown(f'<div style="overflow-x:auto"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>',
+                unsafe_allow_html=True)
+
+
+def hero(title, subtitle, chips):
+    tags = "".join(f'<span class="tag">{c}</span>' for c in chips)
+    st.markdown(f'<div class="hero"><div class="glow"></div><div class="dna">{dna_svg(340, 270, 2.0, "hero", 28, 4)}</div>'
+                f'<div class="t">{title}</div><div class="s">{subtitle}</div><div class="tags">{tags}</div></div>',
+                unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -186,160 +325,495 @@ INFO, BEST, CFG = D["info"], D["best"], D["config"]
 BUDGET, TMIN = CFG["final_evals"], CFG["sa_tmin"]
 
 # =====================================================================
-# Sidebar
+# Sidebar: logo, navigasi, pilih dataset
 # =====================================================================
+PAGES = [("Beranda", ":material/home:"), ("Hasil Eksperimen", ":material/bar_chart:"),
+         ("Analisis & Interpretasi", ":material/pie_chart:"), ("Parameter", ":material/tune:"),
+         ("Tentang Metode", ":material/menu_book:")]
+if "page" not in st.session_state:
+    st.session_state.page = "Beranda"
+
+
+def set_page(p):
+    st.session_state.page = p
+
+
+def navbtn(label, icon, page):
+    kw = dict(key=f"nav_{page}", icon=icon, type="primary" if st.session_state.page == page else "secondary",
+              on_click=set_page, args=(page,))
+    try:
+        st.button(label, width="stretch", **kw)
+    except TypeError:
+        st.button(label, use_container_width=True, **kw)
+
+
 with st.sidebar:
-    st.markdown("## 🧬 GA-SA-SVM")
-    st.caption("Dashboard hasil eksperimen seleksi fitur")
-    ds = st.radio("📂 Dataset", list(INFO.keys()), help="Mengatur dataset yang ditampilkan di semua tab.")
+    st.markdown(f'<div class="brand">{dna_svg(40, 52, 1.3, "logo", 20, 4, False)}'
+                f'<div class="bt">GA-SA-SVM<br>Dashboard</div></div>', unsafe_allow_html=True)
+    for label, ic in PAGES:
+        navbtn(label, ic, label)
     st.divider()
+    st.markdown('<div class="sidelabel">🗂️ Pilih Dataset</div>', unsafe_allow_html=True)
+    ds = st.selectbox("Pilih Dataset", list(INFO.keys()), key="ds_sel", label_visibility="collapsed")
     info = INFO[ds]
-    st.markdown(f"**{ds}**")
-    st.caption(f"{info['n_observations']} data · {info['n_features']} fitur · kelas positif: {info['positive_class']}")
-    st.caption(f"Latih/uji: {info['n_train']}/{info['n_test']} · {CFG['n_folds']}-fold CV · "
-               f"{CFG['n_seeds']} seed · anggaran {BUDGET:,} evaluasi")
-    with st.expander("📖 Kamus istilah"):
-        st.markdown("""
-- **Seleksi fitur**: memilih sebagian fitur yang paling berguna.
-- **GA** (Genetic Algorithm): mencari solusi dengan "evolusi" populasi.
-- **SA** (Simulated Annealing): mencari dengan perubahan kecil; solusi lebih buruk kadang diterima agar tidak macet.
-- **Fitness**: skor yang dioptimasi algoritma.
-- **Modified fitness (M5)**: `λ·Akurasi − (1−λ)·(fitur terpilih / total fitur)`; mendorong subset kecil.
-- **Reduksi fitur**: persentase fitur yang dibuang.
-- **CV**: cross-validation pada data latih.
-- **Seed**: angka awal acak; banyak seed = uji stabilitas.
-- **Data uji**: 20% data yang tidak dipakai saat optimasi.
-""")
+    st.markdown(f'<div class="sidecap">{info["n_observations"]} data · {info["n_features"]} fitur<br>'
+                f'Latih/uji {info["n_train"]}/{info["n_test"]} · {CFG["n_folds"]}-fold CV<br>'
+                f'{CFG["n_seeds"]} seed · anggaran {BUDGET:,} evaluasi</div>', unsafe_allow_html=True)
 
 dsum = SUMM[SUMM.dataset == ds].set_index("method")
 druns = RUNS[RUNS.dataset == ds].copy()
 druns["label"] = druns["method"].map(lab)
 n_total, n_test = info["n_features"], info["n_test"]
-rep = druns[druns.is_representative].set_index("method")      # run representatif tiap metode
+rep = druns[druns.is_representative].set_index("method")
+
 
 # =====================================================================
-# Hero
+# Fungsi bantu hasil
 # =====================================================================
-st.markdown(f"""
-<div class="hero">
-  <div class="t">Seleksi Fitur dengan Hybrid GA–SA–SVM</div>
-  <div class="s">Membandingkan 5 metode: apakah memilih fitur membuat model lebih ringkas tanpa mengorbankan akurasi?</div>
-  <span class="tag">Dataset aktif: {ds}</span><span class="tag">5 metode</span>
-  <span class="tag">{CFG['n_seeds']} seed per metode</span><span class="tag">Modified fitness (λ)</span>
-</div>
-""", unsafe_allow_html=True)
+def cm_figure(r, cn, m):
+    tn, fp, fn, tp = int(r.tn), int(r.fp), int(r.fn), int(r.tp)
+    mx, mxe = max(tn, tp, 1), max(fp, fn, 1)
+    zc = lambda v: 0.35 + 0.65 * v / mx                      # sel benar
+    ze = lambda v: 0.0 if v == 0 else -(0.4 + 0.6 * v / mxe)   # sel salah
+    z = [[zc(tn), ze(fp)], [ze(fn), zc(tp)]]
+    fig = go.Figure(go.Heatmap(z=z, x=cn, y=cn, zmin=-1, zmax=1, showscale=False, xgap=4, ygap=4, hoverinfo="skip",
+                               colorscale=[[0, "#e8556a"], [0.5, "#eef0f8"], [1, "#5a46d6"]]))
+    for (yi, xi, v, zz) in [(0, 0, tn, z[0][0]), (0, 1, fp, z[0][1]), (1, 0, fn, z[1][0]), (1, 1, tp, z[1][1])]:
+        fig.add_annotation(x=cn[xi], y=cn[yi], text=f"<b>{v}</b>", showarrow=False,
+                           font=dict(size=24, color="#fff" if abs(zz) > 0.45 else "#1f2a5a"))
+    fig.update_layout(title=dict(text=f"<b>{m}</b> · acc {r.test_acc * 100:.1f}%", x=0.5, font=dict(size=14)),
+                      xaxis=dict(title="Prediksi", tickfont=dict(size=11)),
+                      yaxis=dict(title="Aktual", autorange="reversed", tickfont=dict(size=11)))
+    return fig
 
-tabs = st.tabs(["🏠 Ringkasan", "📋 Dataset & Metode", "🧮 Ilustrasi Perhitungan", "🏆 Perbandingan", "⏱️ Efisiensi",
-                "⚖️ Modified Fitness", "🔧 Tuning & Parameter", "📐 Uji Statistik", "🔬 Analisis Sensitivitas",
-                "📁 Data"])
 
-# =====================================================================
-# TAB 1 — Ringkasan
-# =====================================================================
-with tabs[0]:
+def meaning_text(m):
+    r = dsum.loc[m]
     base = dsum.loc["M1"]
-    cand = dsum.loc[["M2", "M3", "M4", "M5"]]
-    best_m = cand["test_acc_mean"].idxmax()
-    red_m = cand["reduction_pct_mean"].idxmax()
+    ratio = r.n_sel_mean / n_total
+    if m == "M1":
+        return (f"Baseline memakai <b>seluruh {n_total} fitur</b> dan mencapai akurasi uji {pct(r.test_acc_mean)}. "
+                f"Metode lain dibandingkan terhadap angka ini.")
+    d = (r.test_acc_mean - base.test_acc_mean) * 100
+    smp = abs(d) / 100 * n_test
+    if d >= 0:
+        verdict = "tanpa penurunan akurasi dibanding baseline"
+    elif smp <= 2.0:
+        verdict = f"dengan akurasi sedikit di bawah baseline ({d:+.1f} poin, setara ≈ {smp:.1f} sampel uji)"
+    else:
+        verdict = f"dengan akurasi lebih rendah dari baseline ({d:+.1f} poin ≈ {smp:.1f} sampel uji)"
+    return (f"<b>{METHOD_SHORT[m]}</b> hanya memakai rata-rata <b>{r.n_sel_mean:.1f} dari {n_total} fitur ({ratio * 100:.0f}%)</b>, "
+            f"{verdict}. Manfaat utamanya adalah model yang lebih ringkas.")
 
-    c = st.columns(4)
-    kpi(c[0], "Baseline M1 (semua fitur)", pct(base.test_acc_mean), f"Akurasi data uji · {n_total} fitur", "navy")
-    kpi(c[1], "Akurasi tertinggi (M2–M5)", pct(cand.loc[best_m, "test_acc_mean"]), lab(best_m), "ocean")
-    kpi(c[2], "Reduksi fitur terbesar", f"{cand.loc[red_m, 'reduction_pct_mean']:.0f}%",
-        f"{lab(red_m)} · rata-rata {cand.loc[red_m, 'n_sel_mean']:.1f} dari {n_total} fitur", "purple")
-    kpi(c[3], "Akurasi pada reduksi terbesar", pct(cand.loc[red_m, "test_acc_mean"]),
-        f"selisih {(cand.loc[red_m, 'test_acc_mean'] - base.test_acc_mean) * 100:+.1f} poin vs M1", "sunset")
-
-    section("Skor tiap metode", "Akurasi pada data uji dan jumlah fitur yang dipakai")
-    cols = st.columns(5)
-    for i, m in enumerate(ALL_METHODS):
-        r = dsum.loc[m]
-        mcard(cols[i], m, pct(r.test_acc_mean), f"{r.n_sel_mean:.1f} fitur · reduksi {r.reduction_pct_mean:.0f}%")
-
-    left, right = st.columns(2)
-    with left:
-        d = dsum.reset_index()
-        d["label"] = d["method"].map(lab)
-        fig = px.bar(d, x="label", y=d["test_acc_mean"] * 100, color="label", color_discrete_map=LABEL_COLOR,
-                     text=(d["test_acc_mean"] * 100).round(1), title="Akurasi data uji (%)")
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis=dict(title="", range=[max(0, d["test_acc_mean"].min() * 100 - 8), 100]))
-        show(fig, 360)
-    with right:
-        fig = px.bar(d, x="label", y="n_sel_mean", color="label", color_discrete_map=LABEL_COLOR,
-                     text=d["n_sel_mean"].round(1), title=f"Jumlah fitur terpilih (dari {n_total})")
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="")
-        show(fig, 360)
-
-    section("⚖️ Modified fitness (M5) sekilas", "Cara M5 'menimbang' akurasi dan jumlah fitur sekaligus")
-    lam5 = BEST[ds]["M5"]["lam"]
-    r5 = dsum.loc["M5"]
-    ratio5 = r5.n_sel_mean / n_total
-    acc_term, pen_term = lam5 * r5.acc_cv_mean, (1 - lam5) * ratio5
-    a, b = st.columns([1, 1.15])
-    with a:
-        st.latex(r"CF_\lambda(S)=\lambda\cdot Acc_{CV}-(1-\lambda)\cdot\frac{|S|}{|F|}")
-        k = st.columns(3)
-        kpi(k[0], "Suku akurasi", f"{acc_term:.3f}", f"λ × Acc = {lam5} × {r5.acc_cv_mean:.3f}", "mint")
-        kpi(k[1], "Penalti fitur", f"−{pen_term:.3f}", f"(1−λ) × {r5.n_sel_mean:.1f}/{n_total} = {1 - lam5:.1f} × {ratio5:.2f}", "sunset")
-        kpi(k[2], "Nilai CF M5", f"{acc_term - pen_term:.3f}", f"λ terpilih = {lam5}", "purple")
-        st.markdown("")
-        note("Semakin sedikit fitur yang dipakai, semakin kecil penalti. Algoritma M5 mencari subset dengan CF tertinggi, "
-             "yaitu akurasi tetap baik <b>dan</b> fitur sedikit. Detail dan simulasi λ ada di tab <b>⚖️ Modified Fitness</b>.")
-    with b:
-        colname = f"cf_lam{lam5}"
-        cf = druns.groupby("method")[colname].mean().reindex(ALL_METHODS).reset_index()
-        cf["label"] = cf["method"].map(lab)
-        fig = px.bar(cf, x="label", y=colname, color="label", color_discrete_map=LABEL_COLOR,
-                     text=cf[colname].round(3), title=f"Nilai CF semua metode pada λ = {lam5}")
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="",
-                          yaxis_range=[max(0, cf[colname].min() - 0.15), cf[colname].max() + 0.08])
-        show(fig, 330)
-        st.caption("CF M1–M4 dihitung ulang dari akurasi CV dan jumlah fitur subset mereka agar sebanding dengan M5.")
-
-    diff = cand.loc[best_m, "test_acc_mean"] - base.test_acc_mean
-    note(f"<b>Catatan:</b> data uji hanya {n_test} sampel, jadi <b>1 sampel ≈ {100 / n_test:.1f} poin akurasi</b>. "
-         f"Akurasi tertinggi M2–M5 ({lab(best_m)}) selisih {diff * 100:+.1f} poin ≈ {diff * n_test:+.1f} sampel dari baseline M1. "
-         f"Selisih sekecil itu belum tentu berarti satu metode lebih baik.", "warn")
 
 # =====================================================================
-# TAB 2 — Dataset & Metode
+# Halaman: Beranda
 # =====================================================================
-with tabs[1]:
-    section(f"Dataset: {ds}")
+def page_beranda():
+    hero("Evaluasi Hybrid GA-SA-SVM", "Seleksi Fitur dengan Modified Fitness untuk Klasifikasi Data",
+         ["📈 SVM", "🧬 Genetic Algorithm", "🌡️ Simulated Annealing", "🎯 Seleksi Fitur"])
+    base, r5 = dsum.loc["M1"], dsum.loc["M5"]
+    best_all = dsum["test_acc_mean"].idxmax()
+    diff = r5.test_acc_mean - base.test_acc_mean
     c = st.columns(4)
-    kpi(c[0], "Jumlah data", f"{info['n_observations']}", f"{info['n_train']} latih · {info['n_test']} uji", "navy")
-    kpi(c[1], "Jumlah fitur", f"{info['n_features']}", "fitur numerik", "ocean")
-    kpi(c[2], "Kelas positif", info["positive_class"], f"kelas: {', '.join(info['class_names'])}", "purple")
-    kpi(c[3], "Ruang kombinasi", f"2^{info['n_features']}", f"≈ {2 ** info['n_features']:.1e} subset fitur", "sunset")
-    a, b = st.columns(2)
-    with a:
-        fig = go.Figure(go.Pie(labels=info["class_names"], values=info["class_counts"], hole=.55,
-                               marker=dict(colors=["#457b9d", "#e76f51"]), textinfo="label+percent"))
-        fig.update_layout(title="Distribusi kelas (seluruh data)", showlegend=False)
-        show(fig, 310)
-    with b:
-        dfc = pd.DataFrame({"Kelas": info["class_names"] * 2, "Himpunan": ["Latih"] * 2 + ["Uji"] * 2,
-                            "Jumlah": info["train_class_counts"] + info["test_class_counts"]})
-        fig = px.bar(dfc, x="Himpunan", y="Jumlah", color="Kelas", barmode="stack", text="Jumlah",
-                     color_discrete_sequence=["#457b9d", "#e76f51"], title="Pembagian latih/uji (stratified 80:20)")
-        show(fig, 310)
-    with st.expander(f"Daftar {n_total} fitur"):
-        st.markdown("".join(f'<span class="chip">{f}</span>' for f in info["features"]), unsafe_allow_html=True)
+    kpi_icon(c[0], "target", "Akurasi Terbaik", f"{dsum.loc[best_all, 'test_acc_mean'] * 100:.2f}%", lab(best_all), "#22c1c3", "#2d9cdb")
+    kpi_icon(c[1], "layers", "Jumlah Fitur (M5)", f"{r5.n_sel_mean:.1f} / {n_total}", f"{r5.n_sel_mean / n_total * 100:.1f}% fitur dipakai", "#4f8cff", "#6a4fe0")
+    kpi_icon(c[2], "trend" if diff >= 0 else "trend_down", "Selisih Akurasi M5", f"{diff * 100:+.2f}",
+             "poin vs SVM tanpa seleksi (M1)", "#22c58b" if diff >= 0 else "#f6b73c", "#16a085" if diff >= 0 else "#ef7d4a",
+             vcolor="#16a085" if diff >= 0 else "#d9822b")
+    kpi_icon(c[3], "bolt", "Efisiensi Model", f"{r5.reduction_pct_mean:.1f}%", "Reduksi fitur (M5)", "#7c4dff", "#b06af0")
+    st.markdown("")
 
-    section("Lima metode yang dibandingkan")
-    table(pd.DataFrame([
-        ["M1", "SVM tanpa seleksi fitur", "Baseline: semua fitur dipakai", "—"],
-        ["M2", "GA–SVM", "Genetic Algorithm mencari subset fitur", "Akurasi CV"],
-        ["M3", "SA–SVM", "Simulated Annealing mencari subset fitur", "Akurasi CV"],
-        ["M4", "GA–SA–SVM", "GA + SA memperhalus tiap anak (hibrida)", "Akurasi CV"],
-        ["M5", "GA–SA–SVM Modified", "Hibrida dengan penalti jumlah fitur", "λ·Akurasi − (1−λ)·|S|/|F|"],
-    ], columns=["Kode", "Metode", "Cara kerja", "Fitness"]))
+    t = st.tabs(["📊 Perbandingan Metode", "🗂️ Kinerja Detail", "🧬 Seleksi Fitur", "🧪 Uji Statistik", "⚙️ Parameter"])
 
-    section("Alur eksperimen")
-    st.markdown(f"""
+    # ---------- Perbandingan Metode ----------
+    with t[0]:
+        a, b = st.columns([2.1, 1])
+        with a:
+            with card():
+                ctitle("📊 Ringkasan Kinerja Setiap Metode")
+                rows = []
+                for m in ALL_METHODS:
+                    for k, n_ in [("test_acc", "Akurasi"), ("test_precision", "Presisi"), ("test_recall", "Recall"), ("test_f1", "F1-Score")]:
+                        rows.append({"Metode": METHOD_SHORT[m], "Metrik": n_, "Nilai": dsum.loc[m, f"{k}_mean"]})
+                mdf = pd.DataFrame(rows)
+                fig = px.bar(mdf, x="Metode", y="Nilai", color="Metrik", barmode="group", color_discrete_map=METRIC_COLOR,
+                             category_orders={"Metode": [METHOD_SHORT[m] for m in ALL_METHODS], "Metrik": list(METRIC_COLOR)})
+                fig.update_layout(legend=dict(orientation="h", y=1.12, x=0.5, xanchor="center"), xaxis_title="",
+                                  yaxis=dict(title="", range=[max(0, mdf["Nilai"].min() - 0.05), 1.0]))
+                show(fig, 390)
+        with b:
+            with card():
+                ctitle("🏅 Apa yang dapat disimpulkan?")
+                cand = dsum.loc[["M2", "M3", "M4", "M5"]]
+                smp = abs(diff) * n_test
+                take("ok" if best_all != "M1" else "info",
+                     f"<b>{METHOD_SHORT[best_all]}</b> memberi akurasi uji tertinggi ({pct(dsum.loc[best_all, 'test_acc_mean'], 2)}).")
+                take("ok" if diff >= 0 else "info",
+                     f"M5 mencapai {pct(r5.test_acc_mean, 2)} vs {pct(base.test_acc_mean, 2)} pada SVM tanpa seleksi: "
+                     f"selisih {diff * 100:+.2f} poin (≈ {smp:.1f} sampel uji).")
+                take("ok", f"M5 memakai rata-rata <b>{r5.n_sel_mean:.1f} dari {n_total} fitur</b> (reduksi {r5.reduction_pct_mean:.0f}%).")
+                take("warn", f"Data uji hanya {n_test} sampel (1 sampel ≈ {100 / n_test:.1f} poin), jadi selisih kecil belum tentu "
+                             f"bermakna. Lihat tab <b>Uji Statistik</b>.")
+
+        a, b = st.columns([1.55, 1.45])
+        with a:
+            with card():
+                ctitle("📋 Detail Metrik Kinerja")
+                tb = pd.DataFrame([{"Metode": METHOD_SHORT[m], "Akurasi": f"{dsum.loc[m, 'test_acc_mean']:.4f}",
+                                    "Presisi": f"{dsum.loc[m, 'test_precision_mean']:.4f}",
+                                    "Recall": f"{dsum.loc[m, 'test_recall_mean']:.4f}",
+                                    "F1-Score": f"{dsum.loc[m, 'test_f1_mean']:.4f}",
+                                    "Fitur": f"{dsum.loc[m, 'n_sel_mean']:.1f}"} for m in ALL_METHODS])
+                html_table(tb, highlight=METHOD_SHORT["M5"])
+                st.caption("Rata-rata antar seed pada data uji. Baris ungu = metode usulan (M5).")
+        with b:
+            with card():
+                ctitle("🧬 Seleksi Fitur")
+                pm = st.selectbox("Metode", ALL_METHODS, index=4, format_func=lambda m: METHOD_SHORT[m], key="donut_m",
+                                  label_visibility="collapsed")
+                rr = dsum.loc[pm]
+                n_sel = float(rr.n_sel_mean)
+                d1, d2 = st.columns([1, 1.25])
+                with d1:
+                    fig = go.Figure(go.Pie(values=[n_sel, n_total - n_sel], hole=.72, sort=False, textinfo="none",
+                                           marker=dict(colors=["#7c4dff", "#e4e0f7"]), hoverinfo="skip", direction="clockwise"))
+                    fig.add_annotation(text=f"<b>{n_sel / n_total * 100:.1f}%</b><br>({n_sel:.1f} fitur)", showarrow=False,
+                                       font=dict(size=15, color="#1f2a5a"))
+                    fig.update_layout(showlegend=False)
+                    show(fig, 240, key="donut")
+                with d2:
+                    st.markdown(f'<div style="margin:8px 0"><span class="mtag" style="background:#7c4dff">&nbsp;</span> '
+                                f'Fitur terpilih ({n_sel:.1f})<br><span class="mtag" style="background:#e4e0f7">&nbsp;</span> '
+                                f'Fitur dieliminasi ({n_total - n_sel:.1f})</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="meaning"><b>ℹ️ Makna Hasil</b><br>{meaning_text(pm)}</div>', unsafe_allow_html=True)
+
+    # ---------- Kinerja Detail ----------
+    with t[1]:
+        with card():
+            ctitle("🗂️ Confusion matrix", "Run representatif tiap metode (akurasi CV tertinggi di data latih). "
+                                          "Ungu = prediksi benar, merah = salah.")
+            cn = info["class_names"]
+            cols = st.columns(5)
+            for i, m in enumerate(ALL_METHODS):
+                with cols[i]:
+                    show(cm_figure(rep.loc[m], cn, m), 285, key=f"cm{i}")
+            st.caption(f"Kiri-bawah (FN) = kasus {info['positive_class']} yang terlewat; kanan-atas (FP) = salah alarm.")
+        with card():
+            ctitle("📋 Metrik lengkap (rata-rata ± simpangan baku antar seed)")
+            rows = []
+            for m in ALL_METHODS:
+                r = dsum.loc[m]
+                row = {"Metode": lab(m), "Run": int(r.n_runs)}
+                for k, n_ in [("test_acc", "Accuracy"), ("test_precision", "Precision"), ("test_recall", "Recall"),
+                              ("test_f1", "F1"), ("test_macro_f1", "Macro-F1"), ("test_bal_acc", "Balanced Acc")]:
+                    row[n_ + " (%)"] = f"{r[k + '_mean'] * 100:.1f} ± {r[k + '_std'] * 100:.1f}"
+                row["Fitur"] = f"{r.n_sel_mean:.1f} ± {r.n_sel_std:.1f}"
+                rows.append(row)
+            table(pd.DataFrame(rows))
+
+    # ---------- Seleksi Fitur / Modified fitness ----------
+    with t[2]:
+        lam5 = BEST[ds]["M5"]["lam"]
+        r5_ = dsum.loc["M5"]
+        ratio5 = r5_.n_sel_mean / n_total
+        acc_term, pen_term = lam5 * r5_.acc_cv_mean, (1 - lam5) * ratio5
+        a, b = st.columns([1, 1.15])
+        with a:
+            with card():
+                ctitle("⚖️ Modified fitness (M5)", "Menimbang akurasi dan jumlah fitur sekaligus")
+                st.latex(r"CF_\lambda(S)=\lambda\cdot Acc_{CV}(S)-(1-\lambda)\cdot\frac{|S|}{|F|}")
+                k = st.columns(3)
+                kpi(k[0], "Suku akurasi", f"{acc_term:.3f}", f"{lam5} × {r5_.acc_cv_mean:.3f}", "mint")
+                kpi(k[1], "Penalti fitur", f"−{pen_term:.3f}", f"{1 - lam5:.1f} × {r5_.n_sel_mean:.1f}/{n_total}", "sunset")
+                kpi(k[2], "Nilai CF M5", f"{acc_term - pen_term:.3f}", f"λ terpilih = {lam5}", "purple")
+                st.markdown("")
+                note("<b>λ besar</b> → mengutamakan akurasi. <b>λ kecil</b> → penalti fitur lebih berat, subset makin kecil. "
+                     "Nilai CF pada λ berbeda <b>tidak bisa dibandingkan langsung</b>.")
+                note(f"Random Search memilih λ = <b>{lam5}</b>. Pemilihan memakai skor tuning (akurasi CV dengan tie-break jumlah "
+                     f"fitur), bukan nilai CF, dan skor itu bukan modified fitness.", "good")
+        with b:
+            with card():
+                colname = f"cf_lam{lam5}"
+                cf = druns.groupby("method")[colname].mean().reindex(ALL_METHODS).reset_index()
+                cf["label"] = cf["method"].map(lab)
+                fig = px.bar(cf, x="label", y=colname, color="label", color_discrete_map=LABEL_COLOR,
+                             text=cf[colname].round(3), title=f"Nilai CF semua metode pada λ = {lam5}")
+                fig.update_traces(textposition="outside")
+                fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="",
+                                  yaxis_range=[max(0, cf[colname].min() - 0.15), cf[colname].max() + 0.08])
+                show(fig, 340, key="cfhome")
+                st.caption("CF M1–M4 dihitung ulang dari akurasi CV dan jumlah fitur subset mereka agar sebanding dengan M5.")
+        with card():
+            ctitle("🎚️ Simulasi: nilai CF semua metode untuk λ pilihan Anda")
+            lam = st.slider("λ", 0.50, 1.00, 0.70, 0.05)
+            dd = druns.copy()
+            dd["cf"] = lam * dd["acc_cv"] - (1 - lam) * dd["n_sel"] / dd["n_total"]
+            g = dd.groupby("method").agg(cf=("cf", "mean"), acc=("acc_cv", "mean"), nsel=("n_sel", "mean")).reset_index()
+            g["label"] = g["method"].map(lab)
+            g = g.sort_values("cf", ascending=False)
+            win = g.iloc[0]
+            s1, s2 = st.columns([1.5, 1])
+            with s1:
+                fig = px.bar(g, x="label", y="cf", color="label", color_discrete_map=LABEL_COLOR, text=g["cf"].round(3),
+                             title=f"CF pada λ = {lam:.2f}")
+                fig.update_traces(textposition="outside")
+                fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="CF",
+                                  yaxis_range=[max(0, g["cf"].min() - 0.15), g["cf"].max() + 0.08])
+                show(fig, 360, key="cfsim")
+            with s2:
+                st.markdown(f"**Pemenang pada λ = {lam:.2f}:** <span class='mtag' style='background:{METHOD_COLOR[win.method]}'>"
+                            f"{lab(win.method)}</span>", unsafe_allow_html=True)
+                tt = g[["label", "cf", "acc", "nsel"]].copy()
+                tt.columns = ["Metode", "CF", "Akurasi CV (%)", "Fitur"]
+                tt["CF"], tt["Akurasi CV (%)"], tt["Fitur"] = tt["CF"].round(3), (tt["Akurasi CV (%)"] * 100).round(1), tt["Fitur"].round(1)
+                table(tt)
+                st.caption("Geser λ ke kiri: metode dengan subset kecil makin diuntungkan. Ke kanan: akurasi makin menentukan.")
+
+    # ---------- Uji statistik ----------
+    with t[3]:
+        with card():
+            ctitle("🧪 Apakah perbedaannya signifikan?")
+            note("Uji: <b>Mann–Whitney U</b> dengan <b>koreksi Holm</b> untuk perbandingan berganda. "
+                 "M1 tidak diuji karena hanya 1 run (deterministik).")
+            mt_ = st.radio("Yang dibandingkan", ["test_acc", "n_sel"], horizontal=True,
+                           format_func=lambda x: "Akurasi uji" if x == "test_acc" else "Jumlah fitur terpilih")
+            pw = PAIR[(PAIR.dataset == ds) & (PAIR.metric == mt_)].copy()
+            pw["Perbandingan"] = pw["method_a"].map(lab) + "  vs  " + pw["method_b"].map(lab)
+            pw["Kesimpulan"] = pw["p_mannwhitney_holm"].map(lambda p: "✅ Berbeda signifikan" if p < 0.05 else "⚪ Tidak berbeda signifikan")
+            sc = 100 if mt_ == "test_acc" else 1
+            pw["Selisih rata-rata (A−B)"] = (pw["diff"] * sc).round(2)
+            pw["p-value (Holm)"] = pw["p_mannwhitney_holm"].round(4)
+            table(pw[["Perbandingan", "Selisih rata-rata (A−B)", "p-value (Holm)", "Kesimpulan"]])
+            st.caption("Selisih akurasi dalam poin persen; selisih fitur dalam jumlah fitur. Signifikan bila p-value (Holm) < 0,05.")
+            note(f"Dengan {CFG['n_seeds']} seed dan satu pembagian data, p-value hanya <b>indikatif</b>. Seed hanya memvariasikan "
+                 f"proses optimasi, bukan data.", "warn")
+
+    # ---------- Parameter ----------
+    with t[4]:
+        with card():
+            ctitle("⚙️ Parameter terbaik hasil Random Search")
+            pb = pd.DataFrame(BEST[ds]).T
+            pb.index = [lab(m) for m in pb.index]
+            pb = pb.rename(columns=PARAM_LABEL).reset_index().rename(columns={"index": "Metode"})
+            pb = pb.apply(lambda col: col.map(lambda v: "–" if pd.isna(v) else (f"{v:g}" if isinstance(v, (int, float)) else v)))
+            table(pb)
+            st.caption(f"{CFG['tune_trials']} percobaan acak per metode · {CFG['tune_evals']:,} evaluasi per percobaan · "
+                       f"seed tuning {CFG['tune_seed']}. Analisis pengaruh tiap parameter ada di menu <b>Parameter</b>.")
+
+
+# =====================================================================
+# Halaman: Hasil Eksperimen
+# =====================================================================
+def page_hasil():
+    hero("Hasil Eksperimen", "Efisiensi komputasi, konvergensi algoritma, dan data mentah",
+         ["⏱️ Efisiensi", "📈 Konvergensi", "📁 Data"])
+    t = st.tabs(["⏱️ Efisiensi & Konvergensi", "📁 Data"])
+    with t[0]:
+        with card():
+            ctitle("⏱️ Efisiensi")
+            note(f"Semua metode diberi batas <b>{BUDGET:,} evaluasi fitness</b>, tetapi pemakaian nyatanya berbeda: GA bisa berhenti "
+                 "lebih awal, SA berhenti saat suhu habis, dan hibrida (M4/M5) memakai banyak evaluasi per generasi sehingga "
+                 "generasinya sedikit.")
+            es = dsum.reset_index()
+            es = es[es.method != "M1"].copy()
+            es["label"] = es["method"].map({"M2": "M2 GA", "M3": "M3 SA", "M4": "M4 GA-SA", "M5": "M5 Mod."})
+            es_colors = {es.loc[i, "label"]: METHOD_COLOR[es.loc[i, "method"]] for i in es.index}
+            specs = [("calls_mean", "Evaluasi fitness terpakai"), ("iters_mean", "Iterasi (generasi GA / langkah suhu SA)"),
+                     ("time_s_mean", "Waktu komputasi (detik)")]
+            cols = st.columns(3)
+            for i, (mc, title) in enumerate(specs):
+                fig = px.bar(es, x="label", y=mc, color="label", color_discrete_map=es_colors,
+                             text=es[mc].round(0 if mc != "time_s_mean" else 1), title=title)
+                fig.update_traces(textposition="outside", cliponaxis=False)
+                fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="", title_font_size=14,
+                                  yaxis_range=[0, float(es[mc].max()) * 1.2])
+                with cols[i]:
+                    show(fig, 330, key=f"eff{i}")
+        with card():
+            ctitle("📈 Kurva konvergensi", "Semakin cepat naik, semakin cepat subset bagus ditemukan")
+            cv = CONV[(CONV.dataset == ds) & (CONV.method != "M1")]
+            fig = go.Figure()
+            for m in ["M2", "M3", "M4", "M5"]:
+                g = cv[cv.method == m].groupby("evals")["best_acc_cv"].mean().reset_index()
+                fig.add_trace(go.Scatter(x=g["evals"], y=g["best_acc_cv"] * 100, mode="lines", name=lab(m),
+                                         line=dict(color=METHOD_COLOR[m], width=3)))
+            fig.add_hline(y=dsum.loc["M1", "acc_cv_mean"] * 100, line_dash="dash", line_color=METHOD_COLOR["M1"],
+                          annotation_text="M1 (semua fitur)", annotation_position="bottom right")
+            fig.update_layout(xaxis_title="Jumlah evaluasi fitness", yaxis_title="Akurasi CV terbaik (%)")
+            show(fig, 400, key="conv")
+    with t[1]:
+        with card():
+            ctitle("📁 Unduh data hasil eksperimen")
+            files = {"summary_table.csv": "Ringkasan per metode", "final_runs.csv": "Semua run final",
+                     "tuning_trials.csv": "Percobaan tuning", "lambda_summary.csv": "Ringkasan sweep λ",
+                     "lambda_runs.csv": "Run sweep λ", "pairwise_tests.csv": "Uji statistik",
+                     "parameter_analysis.csv": "Analisis parameter", "feature_frequency.csv": "Frekuensi fitur",
+                     "convergence.csv": "Kurva konvergensi"}
+            cols = st.columns(3)
+            for i, (f, desc) in enumerate(files.items()):
+                with cols[i % 3]:
+                    st.download_button(f"⬇️ {f}", data=(DATA_DIR / f).read_bytes(), file_name=f, mime="text/csv",
+                                       help=desc, key=f"dl{i}")
+                    st.caption(desc)
+            pick = st.selectbox("Pratinjau tabel", list(files.keys()))
+            table(pd.read_csv(DATA_DIR / pick, dtype={"mask": str}))
+
+
+# =====================================================================
+# Halaman: Analisis & Interpretasi
+# =====================================================================
+def page_analisis():
+    hero("Analisis & Interpretasi", "Temuan utama, keterbatasan, dan uji sensitivitas hasil",
+         ["💡 Interpretasi", "🔬 Sensitivitas"])
+    t = st.tabs(["💡 Interpretasi", "🔬 Analisis Sensitivitas"])
+    base, r2, r3, r4, r5 = (dsum.loc[m] for m in ["M1", "M2", "M3", "M4", "M5"])
+    with t[0]:
+        with card():
+            ctitle("💡 Temuan utama pada dataset ini")
+            best_all = dsum["test_acc_mean"].idxmax()
+            diff = (r5.test_acc_mean - base.test_acc_mean)
+            take("info" if best_all == "M1" else "ok",
+                 f"Akurasi uji tertinggi: <b>{METHOD_SHORT[best_all]}</b> ({pct(dsum.loc[best_all, 'test_acc_mean'], 2)}). "
+                 f"Baseline SVM tanpa seleksi fitur {pct(base.test_acc_mean, 2)}.")
+            take("ok" if diff >= 0 else "info",
+                 f"M5 vs baseline: {diff * 100:+.2f} poin akurasi (≈ {abs(diff) * n_test:.1f} sampel uji), dengan "
+                 f"{r5.n_sel_mean:.1f} dari {n_total} fitur (reduksi {r5.reduction_pct_mean:.0f}%).")
+            take("info", f"Efek hibridisasi SA (M4 vs M2): akurasi {pct(r4.test_acc_mean)} vs {pct(r2.test_acc_mean)}; "
+                         f"fitur {r4.n_sel_mean:.1f} vs {r2.n_sel_mean:.1f}.")
+            take("info", f"Efek penalti fitur (M5 vs M4): akurasi {pct(r5.test_acc_mean)} vs {pct(r4.test_acc_mean)}; "
+                         f"fitur {r5.n_sel_mean:.1f} vs {r4.n_sel_mean:.1f}.")
+            take("info", f"Efisiensi: GA biasa (M2) menjalankan ≈ {r2.iters_mean:.0f} generasi, hibrida M4 ≈ {r4.iters_mean:.0f} dan "
+                         f"M5 ≈ {r5.iters_mean:.0f} generasi pada anggaran evaluasi yang sama.")
+        with card():
+            ctitle("⚠️ Hal yang perlu diperhatikan saat menafsirkan")
+            take("warn", f"Data uji kecil ({n_test} sampel): 1 sampel ≈ {100 / n_test:.1f} poin akurasi.")
+            take("warn", "Hasil memakai <b>satu</b> pembagian latih/uji; seed hanya memvariasikan proses optimasi, bukan data.")
+            take("warn", "Hibrida (M4/M5) mendapat jauh lebih sedikit generasi pada anggaran yang sama, sehingga perbandingan "
+                         "dengan GA biasa mencampur efek algoritma dan efek anggaran.")
+            take("warn", "Parameter dipilih dari sedikit percobaan Random Search (satu seed), sehingga bisa ikut menentukan hasil.")
+            take("warn", "λ pada M5 dipilih lewat skor tuning, bukan lewat nilai CF; pilihan λ lain bisa memberi subset berbeda.")
+    with t[1]:
+        fm = ["M2", "M3", "M4", "M5"]
+        a, b = st.columns(2)
+        with a:
+            with card():
+                ctitle("1. Konsistensi akurasi antar seed")
+                sd = druns[druns.method.isin(fm)].groupby("label")["test_acc"].std().reset_index()
+                sd["Std (poin)"] = sd["test_acc"] * 100
+                fig = px.bar(sd, x="label", y="Std (poin)", color="label", color_discrete_map=LABEL_COLOR, text=sd["Std (poin)"].round(2))
+                fig.update_traces(textposition="outside")
+                fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="Simpangan baku akurasi uji (poin %)")
+                show(fig, 340, key="sens1")
+                st.caption("Semakin kecil = hasil makin konsisten walau seed berganti.")
+        with b:
+            with card():
+                ctitle("2. Kesamaan subset fitur antar seed (Jaccard)")
+                jr = []
+                for m in fm:
+                    masks = [np.array(list(map(int, s))) for s in druns[druns.method == m]["mask"]]
+                    js = []
+                    for x, y in combinations(masks, 2):
+                        u = np.logical_or(x, y).sum()
+                        js.append(np.logical_and(x, y).sum() / u if u else 1.0)
+                    jr.append({"label": lab(m), "Jaccard": float(np.mean(js)) if js else np.nan})
+                jd = pd.DataFrame(jr)
+                fig = px.bar(jd, x="label", y="Jaccard", color="label", color_discrete_map=LABEL_COLOR, text=jd["Jaccard"].round(2))
+                fig.update_traces(textposition="outside")
+                fig.update_layout(showlegend=False, xaxis_title="", yaxis=dict(range=[0, 1.05], title="Rata-rata Jaccard"))
+                show(fig, 340, key="sens2")
+                st.caption("1 = semua seed memilih subset identik; mendekati 0 = berbeda-beda. Subset yang bervariasi tidak selalu "
+                           "buruk karena beberapa fitur bisa saling menggantikan.")
+        with card():
+            ctitle("3. Apakah kesimpulan uji berubah jika memakai uji lain?",
+                   "Pembanding: Wilcoxon signed-rank dengan pasangan berdasarkan urutan seed (pairing nominal, bukan uji utama).")
+            pw2 = PAIR[PAIR.dataset == ds].copy()
+            pw2["Perbandingan"] = pw2["method_a"].map(lab) + " vs " + pw2["method_b"].map(lab)
+            pw2["Yang dibandingkan"] = pw2["metric"].map({"test_acc": "Akurasi uji", "n_sel": "Jumlah fitur"})
+            sig = lambda p: bool(p < 0.05)
+            pw2["Konsisten?"] = pw2.apply(lambda r: "✅ Ya" if sig(r.p_mannwhitney_holm) == sig(r.p_wilcoxon_holm) else "⚠️ Berbeda", axis=1)
+            pw2 = pw2.rename(columns={"p_mannwhitney_holm": "p Mann–Whitney (Holm)", "p_wilcoxon_holm": "p Wilcoxon (Holm)"})
+            out = pw2[["Perbandingan", "Yang dibandingkan", "p Mann–Whitney (Holm)", "p Wilcoxon (Holm)", "Konsisten?"]].copy()
+            out[["p Mann–Whitney (Holm)", "p Wilcoxon (Holm)"]] = out[["p Mann–Whitney (Holm)", "p Wilcoxon (Holm)"]].round(4)
+            table(out)
+
+
+# =====================================================================
+# Halaman: Parameter
+# =====================================================================
+SPACE = [("C (SVM)", "0,1 · 1 · 10 · 100", "M1–M5"), ("γ (SVM)", "0,001 · 0,01 · 0,1 · 1", "M1–M5"),
+         ("Ukuran populasi", "20 · 30 · 50", "M2, M4, M5"), ("Prob. crossover", "0,6 · 0,7 · 0,8", "M2, M4, M5"),
+         ("Prob. mutasi", "0,1 · 0,2 · 0,3", "M2, M4, M5"), ("Suhu awal T₀", "10 · 50 · 100", "M3, M4, M5"),
+         ("Faktor pendinginan β", "0,80 · 0,90 · 0,95", "M3, M4, M5"), ("Iterasi per suhu N", "10 · 20 · 30", "M3, M4, M5"),
+         ("Bobot λ", "0,6 · 0,7 · 0,8 · 0,9", "M5")]
+
+
+def page_parameter():
+    hero("Parameter & Tuning", "Ruang pencarian Random Search dan pengaruh tiap parameter",
+         ["🎲 Random Search", "⚙️ Hyperparameter"])
+    with card():
+        ctitle("🎲 Ruang pencarian parameter",
+               f"Random Search: {CFG['tune_trials']} percobaan per metode, {CFG['tune_evals']:,} evaluasi per percobaan, "
+               f"validasi {CFG['n_folds']}-fold CV pada data latih.")
+        table(pd.DataFrame(SPACE, columns=["Parameter", "Nilai kandidat", "Dipakai oleh"]))
+    with card():
+        ctitle("📈 Pengaruh nilai parameter")
+        c = st.columns(3)
+        pm_ = c[0].selectbox("Metode", ["M2", "M3", "M4", "M5"], format_func=lab)
+        pa = PARAM[(PARAM.dataset == ds) & (PARAM.method == pm_)]
+        plist = list(dict.fromkeys(pa["parameter"]))
+        par = c[1].selectbox("Parameter", plist, format_func=lambda p: PARAM_LABEL.get(p, p))
+        ycol = c[2].selectbox("Ditampilkan", ["tuning_score_mean", "acc_cv_mean", "n_sel_mean", "time_s_mean"],
+                              format_func={"tuning_score_mean": "Skor tuning", "acc_cv_mean": "Akurasi CV",
+                                           "n_sel_mean": "Jumlah fitur", "time_s_mean": "Waktu (detik)"}.get)
+        pp = pa[pa.parameter == par].sort_values("value")
+        fig = px.bar(pp, x=pp["value"].astype(str), y=ycol, text=pp["n_trials"].map(lambda n: f"n={n}"),
+                     color_discrete_sequence=[METHOD_COLOR[pm_]])
+        fig.update_traces(textposition="outside")
+        fig.update_layout(xaxis_title=PARAM_LABEL.get(par, par), yaxis_title="",
+                          title=f"{lab(pm_)}: rata-rata per nilai {PARAM_LABEL.get(par, par)}")
+        show(fig, 360, key="parinf")
+        note("Jumlah percobaan Random Search sedikit dan parameter berubah bersamaan, sehingga grafik ini menunjukkan "
+             "<b>kecenderungan</b>, bukan efek sebab-akibat murni. <i>n</i> = banyak percobaan yang memakai nilai itu.", "warn")
+
+
+# =====================================================================
+# Halaman: Tentang Metode
+# =====================================================================
+def tab_dataset():
+    with card():
+        ctitle(f"📋 Dataset: {ds}")
+        c = st.columns(4)
+        kpi(c[0], "Jumlah data", f"{info['n_observations']}", f"{info['n_train']} latih · {info['n_test']} uji", "navy")
+        kpi(c[1], "Jumlah fitur", f"{info['n_features']}", "fitur numerik", "ocean")
+        kpi(c[2], "Kelas positif", info["positive_class"], f"kelas: {', '.join(info['class_names'])}", "purple")
+        kpi(c[3], "Ruang kombinasi", f"2^{info['n_features']}", f"≈ {2 ** info['n_features']:.1e} subset fitur", "sunset")
+        a, b = st.columns(2)
+        with a:
+            fig = go.Figure(go.Pie(labels=info["class_names"], values=info["class_counts"], hole=.6,
+                                   marker=dict(colors=["#6a4fe0", "#f4a261"]), textinfo="label+percent"))
+            fig.update_layout(title="Distribusi kelas (seluruh data)", showlegend=False)
+            show(fig, 300, key="pie_cls")
+        with b:
+            dfc = pd.DataFrame({"Kelas": info["class_names"] * 2, "Himpunan": ["Latih"] * 2 + ["Uji"] * 2,
+                                "Jumlah": info["train_class_counts"] + info["test_class_counts"]})
+            fig = px.bar(dfc, x="Himpunan", y="Jumlah", color="Kelas", barmode="stack", text="Jumlah",
+                         color_discrete_sequence=["#6a4fe0", "#f4a261"], title="Pembagian latih/uji (stratified 80:20)")
+            show(fig, 300, key="bar_split")
+        with st.expander(f"Daftar {n_total} fitur"):
+            st.markdown("".join(f'<span class="chip">{f}</span>' for f in info["features"]), unsafe_allow_html=True)
+    with card():
+        ctitle("🧪 Lima metode yang dibandingkan")
+        table(pd.DataFrame([
+            ["M1", "SVM tanpa seleksi fitur", "Baseline: semua fitur dipakai", "—"],
+            ["M2", "GA–SVM", "Genetic Algorithm mencari subset fitur", "Akurasi CV"],
+            ["M3", "SA–SVM", "Simulated Annealing mencari subset fitur", "Akurasi CV"],
+            ["M4", "GA–SA–SVM", "GA + SA memperhalus tiap anak (hibrida)", "Akurasi CV"],
+            ["M5", "GA–SA–SVM Modified", "Hibrida dengan penalti jumlah fitur", "λ·Akurasi − (1−λ)·|S|/|F|"],
+        ], columns=["Kode", "Metode", "Cara kerja", "Fitness"]))
+    with card():
+        ctitle("🧭 Alur eksperimen")
+        st.markdown(f"""
 1. **Split** data 80:20 (stratified); data uji tidak disentuh saat optimasi.
 2. **Standardisasi** di-fit hanya pada data latih tiap fold, jadi tidak ada kebocoran data.
 3. **Random Search** ({CFG['tune_trials']} percobaan × {CFG['tune_evals']:,} evaluasi) memilih parameter SVM, GA, SA (dan λ untuk M5) memakai {CFG['n_folds']}-fold CV pada data latih.
@@ -347,12 +821,10 @@ with tabs[1]:
 5. **Evaluasi** subset terbaik pada data uji: Accuracy, Precision, Recall, F1, confusion matrix.
 """)
 
-# =====================================================================
-# TAB 3 — Ilustrasi perhitungan
-# =====================================================================
-with tabs[2]:
+
+def tab_ilustrasi():
     section("🧮 Ilustrasi perhitungan tiap metode",
-            "Pilih metode di bawah. Angka bertanda <i>(data)</i> diambil dari hasil eksperimen; contoh bit/fitness kecil adalah ilustrasi.")
+            "Angka bertanda <i>(data)</i> diambil dari hasil eksperimen; contoh bit/fitness kecil adalah ilustrasi.")
     it = st.tabs(["M1 · SVM", "M2 · GA", "M3 · SA", "M4 · GA+SA", "M5 · Modified"])
 
     # ---------------- M1 ----------------
@@ -582,243 +1054,39 @@ with tabs[2]:
 - Nilai CF pada λ berbeda **tidak bisa dibandingkan langsung**, karena itu pemilihan λ pada tuning memakai skor lain (lihat tab Modified Fitness).
 """)
 
-# =====================================================================
-# TAB 4 — Perbandingan
-# =====================================================================
-with tabs[3]:
-    section("🏆 Perbandingan kinerja pada data uji")
-    keys = ["test_acc", "test_precision", "test_recall", "test_f1"]
-    names = ["Accuracy", "Precision", "Recall", "F1-score"]
-    rows = [{"Metrik": n_, "Metode": lab(m), "Nilai": dsum.loc[m, f"{k}_mean"] * 100}
-            for m in ALL_METHODS for k, n_ in zip(keys, names)]
-    mdf = pd.DataFrame(rows)
-    fig = px.bar(mdf, x="Metrik", y="Nilai", color="Metode", barmode="group", color_discrete_map=LABEL_COLOR,
-                 text=mdf["Nilai"].round(1), title="Metrik klasifikasi tiap metode (%)")
-    fig.update_traces(textposition="outside", textfont_size=10)
-    fig.update_layout(xaxis_title="", yaxis=dict(title="", range=[max(0, mdf["Nilai"].min() - 8), 102]))
-    show(fig, 420)
 
-    tbl = []
-    for m in ALL_METHODS:
-        r = dsum.loc[m]
-        tbl.append({"Metode": lab(m), "Accuracy (%)": round(r.test_acc_mean * 100, 1), "Precision (%)": round(r.test_precision_mean * 100, 1),
-                    "Recall (%)": round(r.test_recall_mean * 100, 1), "F1 (%)": round(r.test_f1_mean * 100, 1),
-                    "Fitur terpilih": round(r.n_sel_mean, 1), "Reduksi (%)": round(r.reduction_pct_mean, 1)})
-    table(pd.DataFrame(tbl))
+def tab_istilah():
+    with card():
+        ctitle("📖 Kamus istilah")
+        st.markdown("""
+- **Seleksi fitur**: memilih sebagian fitur yang paling berguna.
+- **GA** (Genetic Algorithm): mencari solusi dengan "evolusi" populasi.
+- **SA** (Simulated Annealing): mencari dengan perubahan kecil; solusi lebih buruk kadang diterima agar tidak macet.
+- **Fitness**: skor yang dioptimasi algoritma.
+- **Modified fitness (M5)**: `λ·Akurasi − (1−λ)·(fitur terpilih / total fitur)`; mendorong subset kecil.
+- **Reduksi fitur**: persentase fitur yang dibuang.
+- **CV**: cross-validation pada data latih.
+- **Seed**: angka awal acak; banyak seed = uji stabilitas.
+- **Data uji**: 20% data yang tidak dipakai saat optimasi.
+- **Jaccard**: ukuran kesamaan dua subset fitur (irisan / gabungan).
+""")
 
-    section("Confusion matrix", "Run representatif tiap metode (akurasi CV tertinggi di data latih)")
-    cn = info["class_names"]
-    cols = st.columns(5)
-    for i, m in enumerate(ALL_METHODS):
-        r = rep.loc[m]
-        tn, fp, fn, tp = int(r.tn), int(r.fp), int(r.fn), int(r.tp)
-        mx = max(tn, tp, 1)
-        mxe = max(fp, fn, 1)
-        zc = lambda v: 0.35 + 0.65 * v / mx                      # sel benar: teal
-        ze = lambda v: 0.0 if v == 0 else -(0.4 + 0.6 * v / mxe)   # sel salah: merah
-        z = [[zc(tn), ze(fp)], [ze(fn), zc(tp)]]
-        fig = go.Figure(go.Heatmap(z=z, x=cn, y=cn, zmin=-1, zmax=1, showscale=False, xgap=4, ygap=4, hoverinfo="skip",
-                                   colorscale=[[0, "#e63946"], [0.5, "#eef2f6"], [1, "#1f8a7d"]]))
-        for (yi, xi, v, zz) in [(0, 0, tn, z[0][0]), (0, 1, fp, z[0][1]), (1, 0, fn, z[1][0]), (1, 1, tp, z[1][1])]:
-            fig.add_annotation(x=cn[xi], y=cn[yi], text=f"<b>{v}</b>", showarrow=False,
-                               font=dict(size=24, color="#fff" if abs(zz) > 0.45 else "#1d3557"))
-        fig.update_layout(title=dict(text=f"<b>{m}</b> · acc {r.test_acc * 100:.1f}%", x=0.5, font=dict(size=14)),
-                          xaxis=dict(title="Prediksi", side="bottom", tickfont=dict(size=11)),
-                          yaxis=dict(title="Aktual", autorange="reversed", tickfont=dict(size=11)),
-                          margin=dict(l=10, r=10, t=50, b=10))
-        with cols[i]:
-            show(fig, 280, key=f"cm{i}")
-    st.caption(f"Teal = prediksi benar, merah = prediksi salah. Kiri-bawah (FN) = kasus {info['positive_class']} yang terlewat; "
-               f"kanan-atas (FP) = salah alarm.")
+
+def page_tentang():
+    hero("Tentang Metode", "Dataset, lima metode yang dibandingkan, dan ilustrasi perhitungannya",
+         ["📋 Dataset", "🧮 Ilustrasi", "📖 Istilah"])
+    t = st.tabs(["📋 Dataset & Metode", "🧮 Ilustrasi Perhitungan", "📖 Istilah"])
+    with t[0]:
+        tab_dataset()
+    with t[1]:
+        with card():
+            tab_ilustrasi()
+    with t[2]:
+        tab_istilah()
+
 
 # =====================================================================
-# TAB 5 — Efisiensi
+# Routing
 # =====================================================================
-with tabs[4]:
-    section("⏱️ Efisiensi & konvergensi")
-    note(f"Semua metode diberi batas <b>{BUDGET:,} evaluasi fitness</b>, tetapi pemakaian nyatanya berbeda: GA bisa berhenti lebih awal, "
-         "SA berhenti saat suhu habis, dan hibrida (M4/M5) memakai banyak evaluasi per generasi sehingga generasinya sedikit.")
-    es = dsum.reset_index()
-    es = es[es.method != "M1"].copy()
-    es["label"] = es["method"].map(lab)
-    specs = [("calls_mean", "Evaluasi fitness terpakai"), ("iters_mean", "Iterasi (generasi GA / langkah suhu SA)"),
-             ("time_s_mean", "Waktu komputasi (detik)")]
-    cols = st.columns(3)
-    for i, (mc, title) in enumerate(specs):
-        fig = px.bar(es, x="label", y=mc, color="label", color_discrete_map=LABEL_COLOR,
-                     text=es[mc].round(0 if mc != "time_s_mean" else 1), title=title)
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="", title_font_size=14)
-        with cols[i]:
-            show(fig, 330, key=f"eff{i}")
-
-    section("Kurva konvergensi", "Semakin cepat naik, semakin cepat subset bagus ditemukan")
-    cv = CONV[(CONV.dataset == ds) & (CONV.method != "M1")]
-    fig = go.Figure()
-    for m in ["M2", "M3", "M4", "M5"]:
-        g = cv[cv.method == m].groupby("evals")["best_acc_cv"].mean().reset_index()
-        fig.add_trace(go.Scatter(x=g["evals"], y=g["best_acc_cv"] * 100, mode="lines", name=lab(m),
-                                 line=dict(color=METHOD_COLOR[m], width=3)))
-    fig.add_hline(y=dsum.loc["M1", "acc_cv_mean"] * 100, line_dash="dash", line_color=METHOD_COLOR["M1"],
-                  annotation_text="M1 (semua fitur)", annotation_position="bottom right")
-    fig.update_layout(xaxis_title="Jumlah evaluasi fitness", yaxis_title="Akurasi CV terbaik (%)")
-    show(fig, 400)
-
-# =====================================================================
-# TAB 6 — Modified fitness
-# =====================================================================
-with tabs[5]:
-    section("⚖️ Modified fitness: akurasi vs jumlah fitur")
-    st.latex(r"CF_\lambda(S)=\lambda\cdot Acc_{CV}(S)-(1-\lambda)\cdot\frac{|S|}{|F|}")
-    note("<b>λ besar</b> → mengutamakan akurasi. <b>λ kecil</b> → penalti jumlah fitur lebih berat, subset makin kecil. "
-         "Nilai CF pada λ berbeda <b>tidak bisa dibandingkan langsung</b> (λ kecil otomatis menghasilkan angka lebih rendah).")
-
-    section("🎚️ Simulasi: nilai CF semua metode untuk λ pilihan Anda")
-    lam = st.slider("λ", 0.50, 1.00, 0.70, 0.05)
-    dd = druns.copy()
-    dd["cf"] = lam * dd["acc_cv"] - (1 - lam) * dd["n_sel"] / dd["n_total"]
-    g = dd.groupby("method").agg(cf=("cf", "mean"), acc=("acc_cv", "mean"), nsel=("n_sel", "mean")).reset_index()
-    g["label"] = g["method"].map(lab)
-    g = g.sort_values("cf", ascending=False)
-    win = g.iloc[0]
-    a, b = st.columns([1.5, 1])
-    with a:
-        fig = px.bar(g, x="label", y="cf", color="label", color_discrete_map=LABEL_COLOR, text=g["cf"].round(3),
-                     title=f"CF pada λ = {lam:.2f}")
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="CF",
-                          yaxis_range=[max(0, g["cf"].min() - 0.15), g["cf"].max() + 0.08])
-        show(fig, 370)
-    with b:
-        st.markdown(f"**Pemenang pada λ = {lam:.2f}:** <span class='mtag' style='background:{METHOD_COLOR[win.method]}'>"
-                    f"{lab(win.method)}</span>", unsafe_allow_html=True)
-        t = g[["label", "cf", "acc", "nsel"]].copy()
-        t.columns = ["Metode", "CF", "Akurasi CV (%)", "Fitur"]
-        t["CF"], t["Akurasi CV (%)"], t["Fitur"] = t["CF"].round(3), (t["Akurasi CV (%)"] * 100).round(1), t["Fitur"].round(1)
-        table(t)
-        st.caption("Geser λ ke kiri: metode dengan subset kecil makin diuntungkan. Geser ke kanan: akurasi makin menentukan.")
-    note(f"Random Search memilih λ = <b>{BEST[ds]['M5']['lam']}</b> untuk M5 pada dataset ini. Pemilihan memakai skor tuning "
-         f"<i>(akurasi CV dengan tie-break jumlah fitur)</i>, bukan nilai CF, karena CF tidak sebanding antar-λ. "
-         f"Skor tuning ini bukan modified fitness.", "good")
-
-# =====================================================================
-# TAB 7 — Tuning & parameter
-# =====================================================================
-with tabs[6]:
-    section("🔧 Parameter terbaik hasil Random Search")
-    pb = pd.DataFrame(BEST[ds]).T
-    pb.index = [lab(m) for m in pb.index]
-    pb = pb.rename(columns=PARAM_LABEL).reset_index().rename(columns={"index": "Metode"})
-    pb = pb.apply(lambda col: col.map(lambda v: "–" if pd.isna(v) else (f"{v:g}" if isinstance(v, (int, float)) else v)))
-    table(pb)
-    st.caption(f"{CFG['tune_trials']} percobaan acak per metode · {CFG['tune_evals']:,} evaluasi per percobaan · seed tuning {CFG['tune_seed']}.")
-
-    section("Pengaruh nilai parameter")
-    c = st.columns(3)
-    pm_ = c[0].selectbox("Metode", ["M2", "M3", "M4", "M5"], format_func=lab)
-    pa = PARAM[(PARAM.dataset == ds) & (PARAM.method == pm_)]
-    plist = list(dict.fromkeys(pa["parameter"]))
-    par = c[1].selectbox("Parameter", plist, format_func=lambda p: PARAM_LABEL.get(p, p))
-    ycol = c[2].selectbox("Ditampilkan", ["tuning_score_mean", "acc_cv_mean", "n_sel_mean", "time_s_mean"],
-                          format_func={"tuning_score_mean": "Skor tuning", "acc_cv_mean": "Akurasi CV",
-                                       "n_sel_mean": "Jumlah fitur", "time_s_mean": "Waktu (detik)"}.get)
-    pp = pa[pa.parameter == par].sort_values("value")
-    fig = px.bar(pp, x=pp["value"].astype(str), y=ycol, text=pp["n_trials"].map(lambda n: f"n={n}"),
-                 color_discrete_sequence=[METHOD_COLOR[pm_]])
-    fig.update_traces(textposition="outside")
-    fig.update_layout(xaxis_title=PARAM_LABEL.get(par, par), yaxis_title="",
-                      title=f"{lab(pm_)}: rata-rata per nilai {PARAM_LABEL.get(par, par)}")
-    show(fig, 360)
-    note("Jumlah percobaan Random Search sedikit dan parameter berubah bersamaan, sehingga grafik ini menunjukkan "
-         "<b>kecenderungan</b>, bukan efek sebab-akibat murni. <i>n</i> = banyak percobaan yang memakai nilai itu.", "warn")
-
-# =====================================================================
-# TAB 8 — Uji statistik
-# =====================================================================
-with tabs[7]:
-    section("📐 Apakah perbedaannya signifikan?")
-    note("Uji yang dipakai: <b>Mann–Whitney U</b> dengan <b>koreksi Holm</b> untuk perbandingan berganda. "
-         "M1 tidak diuji karena hanya 1 run (deterministik).")
-    mt_ = st.radio("Yang dibandingkan", ["test_acc", "n_sel"], horizontal=True,
-                   format_func=lambda x: "Akurasi uji" if x == "test_acc" else "Jumlah fitur terpilih")
-    pw = PAIR[(PAIR.dataset == ds) & (PAIR.metric == mt_)].copy()
-    pw["Perbandingan"] = pw["method_a"].map(lab) + "  vs  " + pw["method_b"].map(lab)
-
-    def verdict(r):
-        if r.p_mannwhitney_holm < 0.05:
-            return "✅ Berbeda signifikan"
-        return "⚪ Tidak berbeda signifikan"
-    pw["Kesimpulan"] = pw.apply(verdict, axis=1)
-    sc = 100 if mt_ == "test_acc" else 1
-    pw["Selisih rata-rata (A−B)"] = (pw["diff"] * sc).round(2)
-    pw["p-value (Holm)"] = pw["p_mannwhitney_holm"].round(4)
-    table(pw[["Perbandingan", "Selisih rata-rata (A−B)", "p-value (Holm)", "Kesimpulan"]])
-    st.caption("Selisih akurasi dalam poin persen; selisih fitur dalam jumlah fitur. Signifikan bila p-value (Holm) < 0,05.")
-    note(f"Dengan {CFG['n_seeds']} seed dan satu pembagian data, p-value hanya <b>indikatif</b>. Seed hanya memvariasikan "
-         f"proses optimasi, bukan data.", "warn")
-
-# =====================================================================
-# TAB 9 — Analisis sensitivitas
-# =====================================================================
-with tabs[8]:
-    section("🔬 Analisis sensitivitas", "Seberapa stabil hasilnya terhadap pilihan seed dan metode uji?")
-    fm = ["M2", "M3", "M4", "M5"]
-    a, b = st.columns(2)
-    with a:
-        section("1. Konsistensi akurasi antar seed")
-        sd = druns[druns.method.isin(fm)].groupby("label")["test_acc"].std().reset_index()
-        sd["Std (poin)"] = sd["test_acc"] * 100
-        fig = px.bar(sd, x="label", y="Std (poin)", color="label", color_discrete_map=LABEL_COLOR, text=sd["Std (poin)"].round(2))
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis_title="Simpangan baku akurasi uji (poin %)")
-        show(fig, 340, key="sens1")
-        st.caption("Semakin kecil = hasil makin konsisten walau seed berganti.")
-    with b:
-        section("2. Kesamaan subset fitur antar seed (Jaccard)")
-        jr = []
-        for m in fm:
-            masks = [np.array(list(map(int, s))) for s in druns[druns.method == m]["mask"]]
-            js = []
-            for x, y in combinations(masks, 2):
-                u = np.logical_or(x, y).sum()
-                js.append(np.logical_and(x, y).sum() / u if u else 1.0)
-            jr.append({"label": lab(m), "Jaccard": float(np.mean(js)) if js else np.nan})
-        jd = pd.DataFrame(jr)
-        fig = px.bar(jd, x="label", y="Jaccard", color="label", color_discrete_map=LABEL_COLOR, text=jd["Jaccard"].round(2))
-        fig.update_traces(textposition="outside")
-        fig.update_layout(showlegend=False, xaxis_title="", yaxis=dict(range=[0, 1.05], title="Rata-rata Jaccard"))
-        show(fig, 340, key="sens2")
-        st.caption("1 = semua seed memilih subset identik; mendekati 0 = berbeda-beda. Subset yang bervariasi tidak selalu buruk, "
-                   "karena beberapa fitur bisa saling menggantikan.")
-
-    section("3. Apakah kesimpulan uji berubah jika memakai uji lain?")
-    st.caption("Pembanding: Wilcoxon signed-rank dengan pasangan berdasarkan urutan seed. Pairing ini hanya nominal, "
-               "sehingga dipakai sebagai pengecekan sensitivitas, bukan uji utama.")
-    pw2 = PAIR[PAIR.dataset == ds].copy()
-    pw2["Perbandingan"] = pw2["method_a"].map(lab) + " vs " + pw2["method_b"].map(lab)
-    pw2["Yang dibandingkan"] = pw2["metric"].map({"test_acc": "Akurasi uji", "n_sel": "Jumlah fitur"})
-    sig = lambda p: bool(p < 0.05)
-    pw2["Konsisten?"] = pw2.apply(lambda r: "✅ Ya" if sig(r.p_mannwhitney_holm) == sig(r.p_wilcoxon_holm) else "⚠️ Berbeda", axis=1)
-    pw2 = pw2.rename(columns={"p_mannwhitney_holm": "p Mann–Whitney (Holm)", "p_wilcoxon_holm": "p Wilcoxon (Holm)"})
-    out = pw2[["Perbandingan", "Yang dibandingkan", "p Mann–Whitney (Holm)", "p Wilcoxon (Holm)", "Konsisten?"]].copy()
-    out[["p Mann–Whitney (Holm)", "p Wilcoxon (Holm)"]] = out[["p Mann–Whitney (Holm)", "p Wilcoxon (Holm)"]].round(4)
-    table(out)
-
-# =====================================================================
-# TAB 10 — Data
-# =====================================================================
-with tabs[9]:
-    section("📁 Unduh data hasil eksperimen")
-    files = {"summary_table.csv": "Ringkasan per metode", "final_runs.csv": "Semua run final",
-             "tuning_trials.csv": "Percobaan tuning", "lambda_summary.csv": "Ringkasan sweep λ",
-             "lambda_runs.csv": "Run sweep λ", "pairwise_tests.csv": "Uji statistik",
-             "parameter_analysis.csv": "Analisis parameter", "feature_frequency.csv": "Frekuensi fitur",
-             "convergence.csv": "Kurva konvergensi"}
-    cols = st.columns(3)
-    for i, (f, desc) in enumerate(files.items()):
-        with cols[i % 3]:
-            st.download_button(f"⬇️ {f}", data=(DATA_DIR / f).read_bytes(), file_name=f, mime="text/csv",
-                               help=desc, key=f"dl{i}")
-            st.caption(desc)
-    pick = st.selectbox("Pratinjau tabel", list(files.keys()))
-    table(pd.read_csv(DATA_DIR / pick, dtype={"mask": str}))
+{"Beranda": page_beranda, "Hasil Eksperimen": page_hasil, "Analisis & Interpretasi": page_analisis,
+ "Parameter": page_parameter, "Tentang Metode": page_tentang}[st.session_state.page]()
