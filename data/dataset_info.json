@@ -1,0 +1,116 @@
+{
+  "Breast Cancer": {
+    "n_observations": 569,
+    "n_features": 30,
+    "features": [
+      "radius_mean",
+      "texture_mean",
+      "perimeter_mean",
+      "area_mean",
+      "smoothness_mean",
+      "compactness_mean",
+      "concavity_mean",
+      "concave_points_mean",
+      "symmetry_mean",
+      "fractal_dimension_mean",
+      "radius_se",
+      "texture_se",
+      "perimeter_se",
+      "area_se",
+      "smoothness_se",
+      "compactness_se",
+      "concavity_se",
+      "concave_points_se",
+      "symmetry_se",
+      "fractal_dimension_se",
+      "radius_worst",
+      "texture_worst",
+      "perimeter_worst",
+      "area_worst",
+      "smoothness_worst",
+      "compactness_worst",
+      "concavity_worst",
+      "concave_points_worst",
+      "symmetry_worst",
+      "fractal_dimension_worst"
+    ],
+    "class_names": [
+      "Benign",
+      "Malignant"
+    ],
+    "class_counts": [
+      357,
+      212
+    ],
+    "n_train": 455,
+    "n_test": 114,
+    "train_class_counts": [
+      285,
+      170
+    ],
+    "test_class_counts": [
+      72,
+      42
+    ],
+    "positive_class": "Malignant"
+  },
+  "Ionosphere": {
+    "n_observations": 351,
+    "n_features": 34,
+    "features": [
+      "feature_1",
+      "feature_2",
+      "feature_3",
+      "feature_4",
+      "feature_5",
+      "feature_6",
+      "feature_7",
+      "feature_8",
+      "feature_9",
+      "feature_10",
+      "feature_11",
+      "feature_12",
+      "feature_13",
+      "feature_14",
+      "feature_15",
+      "feature_16",
+      "feature_17",
+      "feature_18",
+      "feature_19",
+      "feature_20",
+      "feature_21",
+      "feature_22",
+      "feature_23",
+      "feature_24",
+      "feature_25",
+      "feature_26",
+      "feature_27",
+      "feature_28",
+      "feature_29",
+      "feature_30",
+      "feature_31",
+      "feature_32",
+      "feature_33",
+      "feature_34"
+    ],
+    "class_names": [
+      "Bad",
+      "Good"
+    ],
+    "class_counts": [
+      126,
+      225
+    ],
+    "n_train": 280,
+    "n_test": 71,
+    "train_class_counts": [
+      101,
+      179
+    ],
+    "test_class_counts": [
+      25,
+      46
+    ],
+    "positive_class": "Good"
+  }
+}
