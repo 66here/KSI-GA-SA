@@ -29,7 +29,7 @@ METHOD_LABEL = {"M1": "M1 · SVM", "M2": "M2 · GA-SVM", "M3": "M3 · SA-SVM",
 METHOD_SHORT = {"M1": "SVM", "M2": "GA-SVM", "M3": "SA-SVM", "M4": "GA-SA-SVM", "M5": "GA-SA-SVM Modified"}
 METHOD_COLOR = {"M1": "#94a3b8", "M2": "#5b8def", "M3": "#f59e42", "M4": "#22b8a8", "M5": "#7c4dff"}
 LABEL_COLOR = {METHOD_LABEL[m]: c for m, c in METHOD_COLOR.items()}
-METRIC_COLOR = {"Akurasi": "#26c6c0", "Presisi": "#6c5ce7", "Recall": "#6fb7ff", "F1-Score": "#f48fd0"}
+METRIC_COLOR = {"Akurasi": "#26c6c0", "Presisi": "#6c5ce7", "Recall": "#6fb7ff", "F1-Score": "#f48fd0", "AUC-ROC": "#f59e42"}
 GRADS = {"navy": ("#2b3a8f", "#5a6fe0"), "ocean": ("#1f8fd6", "#5ec2f2"), "purple": ("#6a4fe0", "#a77bf5"),
          "sunset": ("#e8664a", "#f4a261"), "mint": ("#12a8a0", "#44cdb8")}
 ALL_METHODS = list(METHOD_NAMES.keys())
@@ -71,6 +71,7 @@ ICON_PATHS = {
     "trend": '<path d="M5 37 L17 24 L26 31 L43 11"/><path d="M32 11 L43 11 L43 22"/>',
     "trend_down": '<path d="M5 11 L17 24 L26 17 L43 37"/><path d="M32 37 L43 37 L43 26"/>',
     "bolt": '<path d="M27 4 L9 28 L22 28 L18 44 L39 17 L25 17 Z"/>',
+    "roc": '<path d="M6 42 L6 6"/><path d="M6 42 L42 42"/><path d="M6 42 C9 14 22 9 42 8"/>',
 }
 
 
@@ -341,6 +342,11 @@ SUMM, RUNS, PAIR, PARAM, CONV = (D["summary_table"], D["final_runs"], D["pairwis
                                  D["parameter_analysis"], D["convergence"])
 INFO, BEST, CFG = D["info"], D["best"], D["config"]
 BUDGET, TMIN = CFG["final_evals"], CFG["sa_tmin"]
+HAS_AUC = "test_auc_mean" in SUMM.columns
+ROC = pd.read_csv(DATA_DIR / "roc_curve_best.csv") if (DATA_DIR / "roc_curve_best.csv").exists() else None
+SLUG = lambda s: s.lower().replace(" ", "_")
+MAIN_METRICS = [("test_acc", "Akurasi"), ("test_precision", "Presisi"), ("test_recall", "Recall"),
+                ("test_f1", "F1-Score")] + ([("test_auc", "AUC-ROC")] if HAS_AUC else [])
 
 # =====================================================================
 # Sidebar: logo, navigasi, pilih dataset
@@ -432,13 +438,65 @@ def meaning_text(m):
 # =====================================================================
 # Halaman: Beranda
 # =====================================================================
+def tab_hasil_akhir():
+    with card():
+        ctitle("🏆 Hasil terbaik vs rata-rata seed",
+               "Terbaik = run (seed) dengan akurasi CV training tertinggi (dipilih tanpa melihat data uji). Rata-rata = seluruh seed.")
+        view = st.radio("Tampilan", ["Hasil terbaik", "Rata-rata seed"], horizontal=True, key="ha_view")
+        rows = []
+        for m in ALL_METHODS:
+            if view == "Hasil terbaik":
+                r = rep.loc[m]
+                row = {"Metode": METHOD_SHORT[m], "Seed": int(r["seed"])}
+                for k, n_ in MAIN_METRICS:
+                    row[n_] = f"{r[k]:.4f}"
+                row["Fitur"] = int(r["n_sel"])
+            else:
+                r = dsum.loc[m]
+                row = {"Metode": METHOD_SHORT[m], "Run": int(r["n_runs"])}
+                for k, n_ in MAIN_METRICS:
+                    row[n_] = f"{r[k + '_mean']:.4f} ± {r[k + '_std']:.4f}"
+                row["Fitur"] = f"{r['n_sel_mean']:.1f} ± {r['n_sel_std']:.1f}"
+            rows.append(row)
+        html_table(pd.DataFrame(rows), highlight=METHOD_SHORT["M5"])
+        mk = st.selectbox("Bandingkan metrik", [k for k, _ in MAIN_METRICS], format_func=dict(MAIN_METRICS).get, key="ha_metric")
+        cmp = pd.DataFrame([{"Metode": METHOD_SHORT[m], "Jenis": j, "Nilai": v} for m in ALL_METHODS
+                            for j, v in [("Terbaik", rep.loc[m][mk]), ("Rata-rata seed", dsum.loc[m][mk + "_mean"])]])
+        fig = px.bar(cmp, x="Metode", y="Nilai", color="Jenis", barmode="group", color_discrete_sequence=["#7c4dff", "#26c6c0"])
+        fig.update_layout(xaxis_title="", yaxis=dict(title="", range=[max(0, cmp["Nilai"].min() - 0.05), 1.0]))
+        show(fig, 340, key="ha_cmp")
+        st.caption("Hasil terbaik berasal dari satu seed sehingga cenderung optimistis; rata-rata seed lebih mewakili kinerja "
+                   "metode secara umum. Laporkan keduanya.")
+    with card():
+        ctitle("💾 Model tersimpan", "Satu model per metode (run terbaik): StandardScaler + SVM RBF dengan fitur terpilih.")
+        pm = st.selectbox("Metode", ALL_METHODS, index=4, format_func=lab, key="ha_model")
+        r = rep.loc[pm]
+        fname = f"{SLUG(ds)}_{pm}_seed{int(r['seed'])}.joblib"
+        st.markdown(f"**{lab(pm)}** · seed {int(r['seed'])} · C = {r['C']:g}, γ = {r['gamma']:g} · "
+                    f"{int(r['n_sel'])} dari {n_total} fitur terpilih")
+        st.markdown("".join(f'<span class="chip">{f}</span>' for f in str(r["selected_features"]).split("|")),
+                    unsafe_allow_html=True)
+        mp = DATA_DIR / "models" / fname
+        if mp.exists():
+            st.download_button("⬇️ Unduh model (.joblib)", data=mp.read_bytes(), file_name=fname,
+                               mime="application/octet-stream", key="dl_model")
+        else:
+            note(f"File <b>{fname}</b> belum ada di <code>data/models/</code>. Salin folder <code>models</code> dari hasil notebook.", "warn")
+        st.code('b = joblib.load("' + fname + '")\n'
+                'y_pred = b["model"].predict(X_baru[:, b["feature_idx"]])      # X_baru = semua fitur asli, urutan kolom sama\n'
+                'skor   = b["model"].decision_function(X_baru[:, b["feature_idx"]])', language="python")
+
+
 def page_beranda():
     hero("Evaluasi Hybrid GA-SA-SVM", "Seleksi Fitur dengan Modified Fitness untuk Klasifikasi Data",
          ["📈 SVM", "🧬 Genetic Algorithm", "🌡️ Simulated Annealing", "🎯 Seleksi Fitur"])
     base, r5 = dsum.loc["M1"], dsum.loc["M5"]
     best_all = dsum["test_acc_mean"].idxmax()
     diff = r5.test_acc_mean - base.test_acc_mean
-    c = st.columns(4)
+    c = st.columns(5 if HAS_AUC else 4)
+    if HAS_AUC:
+        b_auc = dsum["test_auc_mean"].idxmax()
+        kpi_icon(c[4], "roc", "AUC-ROC Terbaik", f"{dsum.loc[b_auc, 'test_auc_mean']:.3f}", lab(b_auc), "#f59e42", "#ef7d4a")
     kpi_icon(c[0], "target", "Akurasi Terbaik", f"{dsum.loc[best_all, 'test_acc_mean'] * 100:.2f}%", lab(best_all), "#22c1c3", "#2d9cdb")
     kpi_icon(c[1], "layers", "Jumlah Fitur (M5)", f"{r5.n_sel_mean:.1f} / {n_total}", f"{r5.n_sel_mean / n_total * 100:.1f}% fitur dipakai", "#4f8cff", "#6a4fe0")
     kpi_icon(c[2], "trend" if diff >= 0 else "trend_down", "Selisih Akurasi M5", f"{diff * 100:+.2f}",
@@ -447,7 +505,10 @@ def page_beranda():
     kpi_icon(c[3], "bolt", "Efisiensi Model", f"{r5.reduction_pct_mean:.1f}%", "Reduksi fitur (M5)", "#7c4dff", "#b06af0")
     st.markdown("")
 
-    t = st.tabs(["📊 Perbandingan Metode", "🗂️ Kinerja Detail", "🧬 Seleksi Fitur", "🧪 Uji Statistik", "⚙️ Parameter"])
+    t = st.tabs(["📊 Perbandingan Metode", "🗂️ Kinerja Detail", "🧬 Seleksi Fitur", "🧪 Uji Statistik", "⚙️ Parameter",
+                 "🏆 Hasil Akhir & Model"])
+    with t[5]:
+        tab_hasil_akhir()
 
     # ---------- Perbandingan Metode ----------
     with t[0]:
@@ -457,7 +518,7 @@ def page_beranda():
                 ctitle("📊 Ringkasan Kinerja Setiap Metode")
                 rows = []
                 for m in ALL_METHODS:
-                    for k, n_ in [("test_acc", "Akurasi"), ("test_precision", "Presisi"), ("test_recall", "Recall"), ("test_f1", "F1-Score")]:
+                    for k, n_ in MAIN_METRICS:
                         rows.append({"Metode": METHOD_SHORT[m], "Metrik": n_, "Nilai": dsum.loc[m, f"{k}_mean"]})
                 mdf = pd.DataFrame(rows)
                 fig = px.bar(mdf, x="Metode", y="Nilai", color="Metrik", barmode="group", color_discrete_map=METRIC_COLOR,
@@ -476,6 +537,9 @@ def page_beranda():
                      f"M5 mencapai {pct(r5.test_acc_mean, 2)} vs {pct(base.test_acc_mean, 2)} pada SVM tanpa seleksi: "
                      f"selisih {diff * 100:+.2f} poin (≈ {smp:.1f} sampel uji).")
                 take("ok", f"M5 memakai rata-rata <b>{r5.n_sel_mean:.1f} dari {n_total} fitur</b> (reduksi {r5.reduction_pct_mean:.0f}%).")
+                if HAS_AUC:
+                    take("info", f"AUC-ROC tertinggi: <b>{METHOD_SHORT[dsum['test_auc_mean'].idxmax()]}</b> "
+                                 f"({dsum['test_auc_mean'].max():.3f}); makin dekat 1, makin baik model memisahkan dua kelas.")
                 take("warn", f"Data uji hanya {n_test} sampel (1 sampel ≈ {100 / n_test:.1f} poin), jadi selisih kecil belum tentu "
                              f"bermakna. Lihat tab <b>Uji Statistik</b>.")
 
@@ -487,6 +551,7 @@ def page_beranda():
                                     "Presisi": f"{dsum.loc[m, 'test_precision_mean']:.4f}",
                                     "Recall": f"{dsum.loc[m, 'test_recall_mean']:.4f}",
                                     "F1-Score": f"{dsum.loc[m, 'test_f1_mean']:.4f}",
+                                    **({"AUC-ROC": f"{dsum.loc[m, 'test_auc_mean']:.4f}"} if HAS_AUC else {}),
                                     "Fitur": f"{dsum.loc[m, 'n_sel_mean']:.1f}"} for m in ALL_METHODS])
                 html_table(tb, highlight=METHOD_SHORT["M5"])
                 st.caption("Rata-rata antar seed pada data uji. Baris ungu = metode usulan (M5).")
@@ -531,6 +596,18 @@ def page_beranda():
             for i, m in enumerate(ALL_METHODS):
                 (row1 if i < 3 else row2)[i % 3].markdown(cm_html(m, rep.loc[m], cn), unsafe_allow_html=True)
             row2[2].markdown(legend, unsafe_allow_html=True)
+        if HAS_AUC and ROC is not None:
+            with card():
+                ctitle("📈 Kurva ROC", "Run representatif tiap metode pada data uji; makin dekat sudut kiri-atas makin baik.")
+                fig = go.Figure()
+                for m in ALL_METHODS:
+                    g = ROC[(ROC.dataset == ds) & (ROC.method == m)]
+                    if len(g):
+                        fig.add_trace(go.Scatter(x=g["fpr"], y=g["tpr"], mode="lines", line=dict(color=METHOD_COLOR[m], width=3),
+                                                 name=f"{lab(m)} (AUC {rep.loc[m]['test_auc']:.3f})"))
+                fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line=dict(color="#9aa0bd", dash="dash"), name="Acak (0,5)"))
+                fig.update_layout(xaxis_title="False Positive Rate", yaxis_title="True Positive Rate")
+                show(fig, 420, key="roc")
         with card():
             ctitle("📋 Metrik lengkap (rata-rata ± simpangan baku antar seed)")
             rows = []
@@ -538,7 +615,7 @@ def page_beranda():
                 r = dsum.loc[m]
                 row = {"Metode": lab(m), "Run": int(r.n_runs)}
                 for k, n_ in [("test_acc", "Accuracy"), ("test_precision", "Precision"), ("test_recall", "Recall"),
-                              ("test_f1", "F1"), ("test_macro_f1", "Macro-F1"), ("test_bal_acc", "Balanced Acc")]:
+                              ("test_f1", "F1"), ("test_macro_f1", "Macro-F1"), ("test_bal_acc", "Balanced Acc")] + ([("test_auc", "AUC-ROC")] if HAS_AUC else []):
                     row[n_ + " (%)"] = f"{r[k + '_mean'] * 100:.1f} ± {r[k + '_std'] * 100:.1f}"
                 row["Fitur"] = f"{r.n_sel_mean:.1f} ± {r.n_sel_std:.1f}"
                 rows.append(row)
@@ -608,12 +685,12 @@ def page_beranda():
             ctitle("🧪 Apakah perbedaannya signifikan?")
             note("Uji: <b>Mann–Whitney U</b> dengan <b>koreksi Holm</b> untuk perbandingan berganda. "
                  "M1 tidak diuji karena hanya 1 run (deterministik).")
-            mt_ = st.radio("Yang dibandingkan", ["test_acc", "n_sel"], horizontal=True,
-                           format_func=lambda x: "Akurasi uji" if x == "test_acc" else "Jumlah fitur terpilih")
+            mt_ = st.radio("Yang dibandingkan", [m_ for m_ in ["test_acc", "test_auc", "n_sel"] if m_ in set(PAIR.metric)], horizontal=True,
+                           format_func=lambda x: {"test_acc": "Akurasi uji", "test_auc": "AUC-ROC uji", "n_sel": "Jumlah fitur terpilih"}[x])
             pw = PAIR[(PAIR.dataset == ds) & (PAIR.metric == mt_)].copy()
             pw["Perbandingan"] = pw["method_a"].map(lab) + "  vs  " + pw["method_b"].map(lab)
             pw["Kesimpulan"] = pw["p_mannwhitney_holm"].map(lambda p: "✅ Berbeda signifikan" if p < 0.05 else "⚪ Tidak berbeda signifikan")
-            sc = 100 if mt_ == "test_acc" else 1
+            sc = 1 if mt_ == "n_sel" else 100
             pw["Selisih rata-rata (A−B)"] = (pw["diff"] * sc).round(2)
             pw["p-value (Holm)"] = pw["p_mannwhitney_holm"].round(4)
             table(pw[["Perbandingan", "Selisih rata-rata (A−B)", "p-value (Holm)", "Kesimpulan"]])
@@ -681,7 +758,9 @@ def page_hasil():
                      "tuning_trials.csv": "Percobaan tuning", "lambda_summary.csv": "Ringkasan sweep λ",
                      "lambda_runs.csv": "Run sweep λ", "pairwise_tests.csv": "Uji statistik",
                      "parameter_analysis.csv": "Analisis parameter", "feature_frequency.csv": "Frekuensi fitur",
-                     "convergence.csv": "Kurva konvergensi"}
+                     "convergence.csv": "Kurva konvergensi", "hasil_terbaik.csv": "Hasil terbaik per metode",
+                     "hasil_rata_rata_seed.csv": "Hasil rata-rata seed", "roc_curve_best.csv": "Titik kurva ROC (run terbaik)"}
+            files = {f: d_ for f, d_ in files.items() if (DATA_DIR / f).exists()}
             cols = st.columns(3)
             for i, (f, desc) in enumerate(files.items()):
                 with cols[i % 3]:
@@ -711,6 +790,9 @@ def page_analisis():
             take("ok" if diff >= 0 else "info",
                  f"M5 vs baseline: {diff * 100:+.2f} poin akurasi (≈ {abs(diff) * n_test:.1f} sampel uji), dengan "
                  f"{r5.n_sel_mean:.1f} dari {n_total} fitur (reduksi {r5.reduction_pct_mean:.0f}%).")
+            if HAS_AUC:
+                take("info", f"AUC-ROC (kemampuan memisahkan kelas): M1 {base.test_auc_mean:.3f}, "
+                             f"M4 {r4.test_auc_mean:.3f}, M5 {r5.test_auc_mean:.3f}.")
             take("info", f"Efek hibridisasi SA (M4 vs M2): akurasi {pct(r4.test_acc_mean)} vs {pct(r2.test_acc_mean)}; "
                          f"fitur {r4.n_sel_mean:.1f} vs {r2.n_sel_mean:.1f}.")
             take("info", f"Efek penalti fitur (M5 vs M4): akurasi {pct(r5.test_acc_mean)} vs {pct(r4.test_acc_mean)}; "
@@ -761,7 +843,7 @@ def page_analisis():
                    "Pembanding: Wilcoxon signed-rank dengan pasangan berdasarkan urutan seed (pairing nominal, bukan uji utama).")
             pw2 = PAIR[PAIR.dataset == ds].copy()
             pw2["Perbandingan"] = pw2["method_a"].map(lab) + " vs " + pw2["method_b"].map(lab)
-            pw2["Yang dibandingkan"] = pw2["metric"].map({"test_acc": "Akurasi uji", "n_sel": "Jumlah fitur"})
+            pw2["Yang dibandingkan"] = pw2["metric"].map({"test_acc": "Akurasi uji", "test_auc": "AUC-ROC uji", "n_sel": "Jumlah fitur"})
             sig = lambda p: bool(p < 0.05)
             pw2["Konsisten?"] = pw2.apply(lambda r: "✅ Ya" if sig(r.p_mannwhitney_holm) == sig(r.p_wilcoxon_holm) else "⚠️ Berbeda", axis=1)
             pw2 = pw2.rename(columns={"p_mannwhitney_holm": "p Mann–Whitney (Holm)", "p_wilcoxon_holm": "p Wilcoxon (Holm)"})
@@ -839,7 +921,7 @@ def tab_dataset():
 2. **Standardisasi** di-fit hanya pada data latih tiap fold, jadi tidak ada kebocoran data.
 3. **Random Search** ({CFG['tune_trials']} percobaan × {CFG['tune_evals']:,} evaluasi) memilih parameter SVM, GA, SA (dan λ untuk M5) memakai {CFG['n_folds']}-fold CV pada data latih.
 4. **Run final**: tiap metode dijalankan pada {CFG['n_seeds']} seed dengan anggaran sama ({BUDGET:,} evaluasi fitness).
-5. **Evaluasi** subset terbaik pada data uji: Accuracy, Precision, Recall, F1, confusion matrix.
+5. **Evaluasi** subset terbaik pada data uji: Accuracy, Precision, Recall, F1, AUC-ROC, confusion matrix.
 """)
 
 
@@ -1090,6 +1172,8 @@ def tab_istilah():
 - **Seed**: angka awal acak; banyak seed = uji stabilitas.
 - **Data uji**: 20% data yang tidak dipakai saat optimasi.
 - **Jaccard**: ukuran kesamaan dua subset fitur (irisan / gabungan).
+- **AUC-ROC**: luas di bawah kurva ROC; 1 = pemisahan kelas sempurna, 0,5 = sama dengan menebak.
+- **Hasil terbaik**: run (seed) dengan akurasi CV training tertinggi. **Rata-rata seed**: rata-rata seluruh seed.
 """)
 
 
